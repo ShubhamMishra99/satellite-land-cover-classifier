@@ -30,7 +30,7 @@ def get_health() -> HealthResponse:
         },
         default_model="resnet18",
         device=str(service.device),
-        version="0.1.0",
+        version="0.2.0",
         num_classes=10,
     )
 

@@ -13,6 +13,7 @@ import {
   ChevronUp,
   Sparkles,
 } from 'lucide-react';
+import { GradCAMPanel } from './GradCAMPanel';
 
 interface Top3Item {
   rank: number;
@@ -22,9 +23,13 @@ interface Top3Item {
 }
 
 interface PredictionData {
-  status?: string;
+  status?: 'accepted' | 'uncertain' | 'potentially_unsupported' | string;
   is_confident?: boolean;
+  is_supported?: boolean;
   is_suitable?: boolean;
+  ood_score?: number | null;
+  ood_threshold?: number | null;
+  detection_method?: string | null;
   threshold_used?: number;
   uncertainty_reason?: string | null;
   predicted_class: string;
@@ -88,13 +93,27 @@ export const ClassifierWorkspace: React.FC = () => {
     setErrorMsg(null);
     setPrediction(null);
 
-    // Validate type
-    const validTypes = ['image/jpeg', 'image/png', 'image/jpg'];
-    if (!validTypes.includes(file.type) && !file.name.match(/\.(jpg|jpeg|png)$/i)) {
-      setErrorMsg('Please select a valid satellite image in JPG, JPEG, or PNG format.');
+    // Validate file size (max 10 MB)
+    const maxBytes = 10 * 1024 * 1024;
+    if (file.size === 0) {
+      setErrorMsg('The selected file is empty (0 bytes). Please select a valid satellite image.');
+      return;
+    }
+    if (file.size > maxBytes) {
+      setErrorMsg('File exceeds the 10 MB maximum upload limit. Please upload a smaller image.');
       return;
     }
 
+    // Validate type
+    const validTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/bmp', 'image/tiff'];
+    if (!validTypes.includes(file.type) && !file.name.match(/\.(jpg|jpeg|png|bmp|tif|tiff)$/i)) {
+      setErrorMsg('Please select a valid satellite image in JPG, JPEG, PNG, BMP, or TIFF format.');
+      return;
+    }
+
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
     setImageFile(file);
 
     const objectUrl = URL.createObjectURL(file);
@@ -748,12 +767,12 @@ export const ClassifierWorkspace: React.FC = () => {
 
             {/* State C: Prediction Result Dashboard */}
             {!isLoading && prediction && (
-              prediction.is_confident === false ? (
+              prediction.status !== 'accepted' || prediction.is_confident === false || prediction.is_supported === false ? (
                 /* =========================================================
-                   Uncertain Prediction View (OOD / Low Confidence Handling)
+                   Uncertain / Potentially Unsupported Prediction View
                    ========================================================= */
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                  {/* Uncertain Notice Card */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }} aria-live="polite">
+                  {/* Uncertain / OOD Notice Card */}
                   <div
                     style={{
                       background: 'rgba(26, 18, 7, 0.9)',
@@ -772,7 +791,7 @@ export const ClassifierWorkspace: React.FC = () => {
                         left: 0,
                         width: '6px',
                         height: '100%',
-                        backgroundColor: '#F59E0B',
+                        backgroundColor: prediction.is_supported === false || prediction.status === 'potentially_unsupported' ? '#F43F5E' : '#F59E0B',
                       }}
                     />
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
@@ -802,100 +821,100 @@ export const ClassifierWorkspace: React.FC = () => {
                             fontWeight: 600,
                           }}
                         >
-                          {prediction.status === 'unsupported' || prediction.is_suitable === false
-                            ? 'IMAGE SUITABILITY CHECK TRIGGERED'
-                            : 'UNCERTAINTY FILTER TRIGGERED'}
+                          {prediction.is_supported === false || prediction.status === 'potentially_unsupported'
+                            ? 'OOD / UNSUPPORTED INPUT DETECTED'
+                            : 'LOW CONFIDENCE • UNCERTAIN PREDICTION'}
                         </div>
                         <h4
                           style={{
-                            fontSize: '1.6rem',
+                            fontSize: '1.5rem',
                             fontWeight: 800,
                             color: '#FFFFFF',
                             marginTop: '0.2rem',
                             letterSpacing: '-0.01em',
                           }}
                         >
-                          {prediction.status === 'unsupported' || prediction.is_suitable === false
-                            ? 'Unsupported Image'
+                          {prediction.is_supported === false || prediction.status === 'potentially_unsupported'
+                            ? 'Potentially Unsupported Image'
                             : 'Uncertain Prediction'}
                         </h4>
                         <p
                           style={{
-                            fontSize: '0.98rem',
-                            color: 'var(--text-secondary)',
-                            lineHeight: 1.55,
-                            marginTop: '0.75rem',
+                            fontSize: '0.96rem',
+                            color: '#FDE68A',
+                            fontWeight: 600,
+                            lineHeight: 1.45,
+                            marginTop: '0.6rem',
                           }}
                         >
-                          {prediction.uncertainty_reason ||
-                            (prediction.status === 'unsupported' || prediction.is_suitable === false
-                              ? 'This image does not appear suitable for satellite land-use classification. Please upload a satellite image containing one of the supported EuroSAT land-use classes.'
-                              : 'This image could not be classified confidently. Please upload a clear satellite image containing one of the supported EuroSAT land-use classes.')}
+                          {prediction.is_supported === false || prediction.status === 'potentially_unsupported'
+                            ? 'This image may not belong to the supported satellite land-cover categories.'
+                            : 'The model is not sufficiently confident about this image.'}
                         </p>
+                        {prediction.uncertainty_reason && (
+                          <p
+                            style={{
+                              fontSize: '0.86rem',
+                              color: 'var(--text-secondary)',
+                              lineHeight: 1.5,
+                              marginTop: '0.45rem',
+                            }}
+                          >
+                            {prediction.uncertainty_reason}
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    {/* Telemetry Breakdown */}
+                    {/* Detection Score & Threshold Breakdown */}
                     <div
                       style={{
-                        marginTop: '1.5rem',
+                        marginTop: '1.35rem',
                         padding: '1rem',
                         background: 'rgba(4, 9, 22, 0.65)',
                         borderRadius: '10px',
                         border: '1px solid rgba(255, 255, 255, 0.08)',
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(3, 1fr)',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
                         gap: '0.75rem',
                         fontSize: '0.82rem',
                       }}
                     >
-                      {prediction.status === 'unsupported' || prediction.is_suitable === false ? (
-                        <>
-                          <div>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>DOMAIN DISTANCE</div>
-                            <div style={{ fontFamily: 'var(--font-mono)', color: '#EF4444', fontWeight: 700, fontSize: '1rem', marginTop: '2px' }}>
-                              {prediction.suitability_distance !== undefined && prediction.suitability_distance !== null
-                                ? prediction.suitability_distance.toFixed(4)
-                                : 'OOD'}
-                            </div>
-                          </div>
-                          <div>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>MAX ALLOWED THRESHOLD</div>
-                            <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--cyan)', fontWeight: 700, fontSize: '1rem', marginTop: '2px' }}>
-                              {prediction.suitability_threshold !== undefined && prediction.suitability_threshold !== null
-                                ? prediction.suitability_threshold.toFixed(2)
-                                : '0.38'}
-                            </div>
-                          </div>
-                          <div>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>SUITABILITY STAGE</div>
-                            <div style={{ color: '#F59E0B', fontWeight: 600, marginTop: '2px', textTransform: 'capitalize' }}>
-                              {prediction.suitability_stage_failed ? prediction.suitability_stage_failed.replace('_', ' ') : 'Out of Domain'}
-                            </div>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>OBSERVED CONFIDENCE</div>
-                            <div style={{ fontFamily: 'var(--font-mono)', color: '#F59E0B', fontWeight: 700, fontSize: '1rem', marginTop: '2px' }}>
-                              {prediction.confidence_percentage}
-                            </div>
-                          </div>
-                          <div>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>OPERATING THRESHOLD</div>
-                            <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--cyan)', fontWeight: 700, fontSize: '1rem', marginTop: '2px' }}>
-                              {prediction.threshold_used !== undefined ? `${(prediction.threshold_used * 100).toFixed(0)}%` : '60%'}
-                            </div>
-                          </div>
-                          <div>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>MODEL EVALUATED</div>
-                            <div style={{ color: '#E2E8F0', fontWeight: 600, marginTop: '2px' }}>
-                              {prediction.model_display_name}
-                            </div>
-                          </div>
-                        </>
-                      )}
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>OOD DETECTION SCORE</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', color: '#FBBF24', fontWeight: 700, fontSize: '0.98rem', marginTop: '2px' }}>
+                          {prediction.ood_score !== undefined && prediction.ood_score !== null
+                            ? prediction.ood_score.toFixed(4)
+                            : prediction.suitability_distance !== undefined && prediction.suitability_distance !== null
+                              ? prediction.suitability_distance.toFixed(4)
+                              : 'N/A'}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>DETECTION METHOD</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--cyan)', fontWeight: 600, fontSize: '0.85rem', marginTop: '4px' }}>
+                          {prediction.detection_method || 'hybrid_ood'}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>OPERATING THRESHOLD</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', color: '#E2E8F0', fontWeight: 700, fontSize: '0.98rem', marginTop: '2px' }}>
+                          {prediction.ood_threshold !== undefined && prediction.ood_threshold !== null
+                            ? prediction.ood_threshold.toFixed(4)
+                            : prediction.threshold_used !== undefined
+                              ? `${(prediction.threshold_used * 100).toFixed(0)}%`
+                              : '0.60'}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>OBSERVED CONFIDENCE</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', color: '#F59E0B', fontWeight: 700, fontSize: '0.98rem', marginTop: '2px' }}>
+                          {prediction.confidence_percentage}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ marginTop: '0.6rem', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      Note: The detection score is a model-derived indicator, not a formal guarantee of domain membership or correctness.
                     </div>
 
                     {/* Action Buttons */}
@@ -1091,12 +1110,21 @@ export const ClassifierWorkspace: React.FC = () => {
                         fontSize: '0.8rem',
                         color: 'var(--text-secondary)',
                         display: 'flex',
+                        flexWrap: 'wrap',
                         alignItems: 'center',
+                        justifyContent: 'space-between',
                         gap: '0.5rem',
                       }}
                     >
-                      <CheckCircle2 size={14} color="#34D399" />
-                      <span>Model: {prediction.model_display_name}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <CheckCircle2 size={14} color="#34D399" />
+                        <span>Satellite image successfully classified. • {prediction.model_display_name}</span>
+                      </div>
+                      {prediction.ood_score !== undefined && prediction.ood_score !== null && (
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--cyan)' }}>
+                          OOD Score ({prediction.detection_method || 'ood'}): {prediction.ood_score.toFixed(4)}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -1239,6 +1267,18 @@ export const ClassifierWorkspace: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Grad-CAM Explainability Section */}
+        <GradCAMPanel
+          imageFile={imageFile}
+          selectedModel={selectedModel}
+          onModelChange={(m) => {
+            setSelectedModel(m);
+            setPrediction(null);
+          }}
+          predictedClass={prediction?.predicted_class}
+          isSupported={prediction?.is_supported}
+        />
       </div>
 
       <style>{`

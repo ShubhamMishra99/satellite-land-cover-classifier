@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import os
 from pathlib import Path
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -12,14 +13,22 @@ from PIL import Image
 import torch
 import torch.nn as nn
 
+from src.config import load_yaml
 from src.constants import (
     CLASS_COLORS,
+    CONFIGS_DIR,
     DEFAULT_CONFIDENCE_THRESHOLD,
     EUROSAT_CLASSES,
     MODEL_CONFIDENCE_THRESHOLDS,
     MODELS_DIR,
     NUM_CLASSES,
     RAW_DATA_DIR,
+    SUITABILITY_DISTANCE_THRESHOLD,
+)
+from src.inference.ood import (
+    MahalanobisOODDetector,
+    compute_energy_score,
+    extract_features_and_logits,
 )
 from src.inference.predictor import (
     load_and_preprocess_image,
@@ -27,6 +36,10 @@ from src.inference.predictor import (
     predict_single_tensor,
 )
 from src.inference.suitability import ImageSuitabilityDetector
+from src.explainability.gradcam import (
+    GRADCAM_DISCLAIMER,
+    generate_gradcam_explanation,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,18 +65,62 @@ class ModelService:
     def __init__(self):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._models: Dict[str, nn.Module] = {}
+        env_models_dir = os.getenv("MODELS_DIR", "").strip()
+        self.models_dir = Path(env_models_dir) if env_models_dir else MODELS_DIR
         self._checkpoints: Dict[str, Path] = {
-            "resnet18": MODELS_DIR / "resnet18_best.pt",
-            "custom_cnn": MODELS_DIR / "custom_cnn_best.pt",
+            "resnet18": self.models_dir / "resnet18_best.pt",
+            "custom_cnn": self.models_dir / "custom_cnn_best.pt",
         }
-        self.suitability_detector = ImageSuitabilityDetector.get_instance()
-        logger.info(f"Initialized ModelService on device: {self.device}")
+        self._mahalanobis_detectors: Dict[str, Optional[MahalanobisOODDetector]] = {}
+        self._ood_config: Dict[str, Any] = self._load_ood_config()
+
+        prefilter_dist = (
+            self._ood_config.get("suitability_prefilter", {}).get("distance_threshold")
+            or SUITABILITY_DISTANCE_THRESHOLD
+        )
+        proto_path = self.models_dir / "suitability_prototypes.pt"
+        self.suitability_detector = ImageSuitabilityDetector(
+            prototypes_path=proto_path,
+            distance_threshold=float(prefilter_dist),
+            device=self.device,
+        )
+        logger.info(f"Initialized ModelService on device: {self.device} (models_dir={self.models_dir})")
+
+    @staticmethod
+    def _load_ood_config() -> Dict[str, Any]:
+        cfg_path = CONFIGS_DIR / "ood_config.yaml"
+        if cfg_path.exists():
+            try:
+                return load_yaml(cfg_path)
+            except Exception as exc:
+                logger.warning(f"Failed to load {cfg_path}: {exc}")
+        return {}
+
+    def _get_mahalanobis_detector(self, norm_name: str) -> Optional[MahalanobisOODDetector]:
+        if norm_name in self._mahalanobis_detectors:
+            return self._mahalanobis_detectors[norm_name]
+        ckpt_path = self.models_dir / f"ood_mahalanobis_{norm_name}.pt"
+        if ckpt_path.exists():
+            try:
+                det = MahalanobisOODDetector.load(ckpt_path)
+                self._mahalanobis_detectors[norm_name] = det
+                logger.info(f"Loaded Mahalanobis OOD detector for '{norm_name}' from {ckpt_path}")
+                return det
+            except Exception as exc:
+                logger.warning(f"Failed to load Mahalanobis detector '{ckpt_path}': {exc}")
+        self._mahalanobis_detectors[norm_name] = None
+        return None
 
     @classmethod
     def get_instance(cls) -> "ModelService":
         if cls._instance is None:
             cls._instance = cls()
         return cls._instance
+
+    @classmethod
+    def reset_instance(cls) -> None:
+        """Reset singleton instance (primarily for testing dynamic checkpoint dirs)."""
+        cls._instance = None
 
     def is_model_available(self, model_name: str) -> bool:
         norm_name = "resnet18" if "resnet" in model_name.lower() else "custom_cnn"
@@ -132,73 +189,187 @@ class ModelService:
         # Get loaded model
         model = self.get_model(norm_name)
 
-        # Timed forward pass
+        # Timed forward pass (also extracting penultimate features for Mahalanobis OOD)
         start_time = time.perf_counter()
         if self.device.type == "cuda":
             torch.cuda.synchronize()
 
-        pred_dict = predict_single_tensor(
-            tensor=tensor,
-            model=model,
-            device=self.device,
-            top_k=3,
-            classes=EUROSAT_CLASSES,
-            confidence_threshold=operating_threshold,
-        )
+        model.eval()
+        tensor_dev = tensor.to(self.device, non_blocking=True)
+        with torch.inference_mode():
+            feats, logits = extract_features_and_logits(model, tensor_dev, model_name=norm_name)
+            probs = torch.softmax(logits, dim=1)[0]
 
         if self.device.type == "cuda":
             torch.cuda.synchronize()
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
 
-        # If flagged by the Image Suitability Detector as unsupported:
-        if suitability_res is not None and not suitability_res.is_suitable:
-            return {
-                "status": "unsupported",
-                "is_confident": False,
-                "is_suitable": False,
-                "threshold_used": operating_threshold,
-                "uncertainty_reason": suitability_res.message,
-                "predicted_class": pred_dict["predicted_class"],
-                "predicted_index": pred_dict["predicted_index"],
-                "confidence": pred_dict["confidence"],
-                "confidence_percentage": pred_dict["confidence_percentage"],
-                "top3": pred_dict["top3"],
-                "all_probabilities": pred_dict["all_probabilities"],
-                "model_name": norm_name,
-                "model_display_name": display_name,
-                "original_size": original_size,
-                "inference_time_ms": round(elapsed_ms, 2),
-                "class_color": "#F59E0B",
-                "suitability_stage_failed": suitability_res.stage_failed,
-                "suitability_distance": suitability_res.min_distance,
-                "suitability_threshold": suitability_res.threshold,
-                "suitability_title": suitability_res.title,
+        pred_idx = int(torch.argmax(probs).item())
+        confidence = float(probs[pred_idx].item())
+        k = min(3, len(EUROSAT_CLASSES))
+        top_k_probs, top_k_indices = torch.topk(probs, k=k)
+        top3_list = [
+            {
+                "rank": rank,
+                "class": EUROSAT_CLASSES[idx],
+                "probability": round(float(p), 4),
+                "percentage": f"{p * 100:.2f}%",
             }
+            for rank, (p, idx) in enumerate(zip(top_k_probs.tolist(), top_k_indices.tolist()), start=1)
+        ]
+        all_probabilities = {
+            EUROSAT_CLASSES[i]: round(float(probs[i].item()), 4) for i in range(len(EUROSAT_CLASSES))
+        }
 
-        predicted_class = pred_dict["predicted_class"]
-        class_color = CLASS_COLORS.get(predicted_class, "#38BDF8")
+        # Stage 2: Calibrated OOD scoring (Mahalanobis + Suitability Pre-Filter)
+        mahal_detector = self._get_mahalanobis_detector(norm_name)
+        model_ood_cfg = self._ood_config.get("models", {}).get(norm_name, {})
+        mahal_thresh = model_ood_cfg.get("native_thresholds", {}).get("mahalanobis")
+
+        mahal_score: Optional[float] = None
+        if mahal_detector is not None and mahal_thresh is not None:
+            mahal_score = float(mahal_detector.score(feats)[0])
+
+        suitability_failed = suitability_res is not None and not suitability_res.is_suitable
+        mahal_failed = (
+            mahal_score is not None
+            and mahal_thresh is not None
+            and mahal_score < float(mahal_thresh)
+        )
+
+        if suitability_failed:
+            is_supported = False
+            ood_score = (
+                -1.0
+                if suitability_res.stage_failed == "structural_sanity"
+                else round(1.0 - float(suitability_res.min_distance), 4)
+            )
+            ood_threshold = round(1.0 - float(suitability_res.threshold), 4)
+            detection_method = f"suitability_{suitability_res.stage_failed}"
+            uncertainty_reason = (
+                "This image may not belong to the supported satellite land-cover categories. "
+                + (suitability_res.message or "")
+            )
+        elif mahal_failed:
+            is_supported = False
+            ood_score = round(float(mahal_score), 4)
+            ood_threshold = round(float(mahal_thresh), 4)
+            detection_method = "hybrid_mahalanobis_suitability"
+            uncertainty_reason = (
+                f"This image may not belong to the supported satellite land-cover categories. "
+                f"Feature-space Mahalanobis score ({ood_score:.2f}) fell below the calibrated "
+                f"EuroSAT threshold ({ood_threshold:.2f})."
+            )
+        else:
+            is_supported = True
+            if mahal_score is not None and mahal_thresh is not None:
+                ood_score = round(float(mahal_score), 4)
+                ood_threshold = round(float(mahal_thresh), 4)
+                detection_method = "hybrid_mahalanobis_suitability"
+            elif suitability_res is not None and suitability_res.nearest_class is not None:
+                ood_score = round(1.0 - float(suitability_res.min_distance), 4)
+                ood_threshold = round(1.0 - float(suitability_res.threshold), 4)
+                detection_method = "suitability_prototype"
+            else:
+                ood_score = round(confidence, 4)
+                ood_threshold = operating_threshold
+                detection_method = "msp"
+            uncertainty_reason = None
+
+        predicted_class = EUROSAT_CLASSES[pred_idx]
+
+        if not is_supported:
+            status = "potentially_unsupported"
+            is_confident = False
+            class_color = "#F43F5E"
+        elif confidence < operating_threshold:
+            status = "uncertain"
+            is_confident = False
+            class_color = "#F59E0B"
+            uncertainty_reason = (
+                f"The model is not sufficiently confident about this image. "
+                f"Prediction confidence ({confidence * 100:.2f}%) is below the threshold "
+                f"({operating_threshold * 100:.2f}%)."
+            )
+        else:
+            status = "accepted"
+            is_confident = True
+            class_color = CLASS_COLORS.get(predicted_class, "#38BDF8")
 
         return {
-            "status": pred_dict["status"],
-            "is_confident": pred_dict["is_confident"],
-            "is_suitable": True,
-            "threshold_used": pred_dict["threshold_used"],
-            "uncertainty_reason": pred_dict["uncertainty_reason"],
+            "status": status,
+            "is_confident": is_confident,
+            "is_supported": is_supported,
+            "is_suitable": is_supported,
+            "ood_score": ood_score,
+            "ood_threshold": ood_threshold,
+            "detection_method": detection_method,
+            "threshold_used": operating_threshold,
+            "uncertainty_reason": uncertainty_reason,
             "predicted_class": predicted_class,
-            "predicted_index": pred_dict["predicted_index"],
-            "confidence": pred_dict["confidence"],
-            "confidence_percentage": pred_dict["confidence_percentage"],
-            "top3": pred_dict["top3"],
-            "all_probabilities": pred_dict["all_probabilities"],
+            "predicted_index": pred_idx,
+            "confidence": round(confidence, 4),
+            "confidence_percentage": f"{confidence * 100:.2f}%",
+            "top3": top3_list,
+            "all_probabilities": all_probabilities,
             "model_name": norm_name,
             "model_display_name": display_name,
             "original_size": original_size,
             "inference_time_ms": round(elapsed_ms, 2),
             "class_color": class_color,
-            "suitability_stage_failed": None,
+            "suitability_stage_failed": suitability_res.stage_failed if suitability_res else None,
             "suitability_distance": suitability_res.min_distance if suitability_res else None,
             "suitability_threshold": suitability_res.threshold if suitability_res else None,
-            "suitability_title": None,
+            "suitability_title": suitability_res.title if (suitability_res and not suitability_res.is_suitable) else None,
+        }
+
+    def explain(
+        self,
+        image_bytes: bytes,
+        model_name: str = "resnet18",
+        target_class: Optional[str] = None,
+        alpha: float = 0.45,
+    ) -> Dict[str, Any]:
+        """Generate Grad-CAM visual explanation for an uploaded image."""
+        norm_name = "resnet18" if "resnet" in model_name.lower() else "custom_cnn"
+        display_name = "ResNet-18 Transfer Learning" if norm_name == "resnet18" else "Custom CNN Baseline"
+
+        try:
+            pil_img = Image.open(io.BytesIO(image_bytes))
+            pil_img.load()
+        except Exception as exc:
+            raise ValueError(f"Invalid or corrupted image format: {exc}") from exc
+
+        model = self.get_model(norm_name)
+        gradcam_res = generate_gradcam_explanation(
+            image_input=pil_img,
+            model=model,
+            model_name=norm_name,
+            target_class=target_class,
+            alpha=alpha,
+            device=self.device,
+        )
+        encoded = gradcam_res.to_base64_dict()
+
+        return {
+            "predicted_class": gradcam_res.predicted_class,
+            "predicted_index": gradcam_res.predicted_index,
+            "confidence": gradcam_res.confidence,
+            "confidence_percentage": gradcam_res.confidence_percentage,
+            "target_class": gradcam_res.target_class,
+            "target_index": gradcam_res.target_index,
+            "is_predicted_class": gradcam_res.is_predicted_class,
+            "target_layer": gradcam_res.target_layer_name,
+            "model_name": norm_name,
+            "model_display_name": display_name,
+            "original_size": gradcam_res.original_size,
+            "original_image_base64": encoded["original_image_base64"],
+            "heatmap_base64": encoded["heatmap_base64"],
+            "overlay_base64": encoded["overlay_base64"],
+            "heatmap_stats": gradcam_res.heatmap_stats,
+            "explanation_time_ms": gradcam_res.explanation_time_ms,
+            "class_color": CLASS_COLORS.get(gradcam_res.target_class, "#38BDF8"),
+            "disclaimer": GRADCAM_DISCLAIMER,
         }
 
     def get_classes_metadata(self) -> List[Dict[str, Any]]:

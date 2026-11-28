@@ -210,17 +210,16 @@ def predict_single_tensor(
     pred_idx = int(torch.argmax(probs).item())
     confidence = float(probs[pred_idx].item())
 
-    # Evaluate uncertainty / out-of-distribution threshold
+    # Evaluate uncertainty threshold
     thresh = DEFAULT_CONFIDENCE_THRESHOLD if confidence_threshold is None else float(confidence_threshold)
     is_confident = bool(confidence >= thresh)
-    status = "accepted" if is_confident else "potentially_unsupported"
+    status = "accepted" if is_confident else "uncertain"
     uncertainty_reason = (
         None
         if is_confident
         else (
             f"Prediction confidence ({confidence * 100:.2f}%) is below the uncertainty threshold "
-            f"({thresh * 100:.2f}%). The image may be visually ambiguous, degraded, or outside "
-            "the supported EuroSAT domain."
+            f"({thresh * 100:.2f}%). The model is not sufficiently confident about this image."
         )
     )
 

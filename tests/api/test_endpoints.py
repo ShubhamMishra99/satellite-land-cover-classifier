@@ -7,7 +7,7 @@ from PIL import Image
 import pytest
 
 from app.main import app
-from src.constants import EUROSAT_CLASSES, RAW_DATA_DIR
+from src.constants import EUROSAT_CLASSES, MODELS_DIR, RAW_DATA_DIR
 
 
 @pytest.fixture
@@ -68,9 +68,15 @@ def test_predict_endpoint_resnet18(client: TestClient, valid_image_bytes: bytes)
     assert res["model_name"] == "resnet18"
     assert "inference_time_ms" in res
     assert "disclaimer" in res
-    assert res["status"] == "accepted"
-    assert res["is_confident"] is True
+    assert "ood_score" in res
+    assert "is_supported" in res
+    assert "detection_method" in res
+    assert res["status"] in ("accepted", "uncertain", "potentially_unsupported")
     assert res["threshold_used"] == 0.60
+    if (MODELS_DIR / "resnet18_best.pt").exists():
+        assert res["status"] == "accepted"
+        assert res["is_confident"] is True
+        assert res["is_supported"] is True
 
 
 def test_predict_endpoint_custom_cnn(client: TestClient, valid_image_bytes: bytes):
@@ -84,7 +90,10 @@ def test_predict_endpoint_custom_cnn(client: TestClient, valid_image_bytes: byte
     assert res["predicted_class"] in EUROSAT_CLASSES
     assert res["model_name"] == "custom_cnn"
     assert len(res["top3"]) == 3
-    assert res["status"] in ("accepted", "potentially_unsupported")
+    assert "ood_score" in res
+    assert "is_supported" in res
+    assert "detection_method" in res
+    assert res["status"] in ("accepted", "uncertain", "potentially_unsupported")
     assert res["threshold_used"] == 0.40
 
 
@@ -150,10 +159,10 @@ def test_real_eurosat_image_end_to_end(client: TestClient):
 
 
 def test_predict_endpoint_unsupported_dog_image_custom_cnn(client: TestClient):
-    """Verify dog photo uploaded to Custom CNN is flagged as unsupported and NOT accepted."""
+    """Verify dog photo uploaded to Custom CNN is flagged as potentially_unsupported and NOT accepted."""
     dog_path = Path("tests/fixtures/ood/dog_golden_retriever.jpg")
-    if not dog_path.exists():
-        pytest.skip("Dog test fixture not found")
+    if not dog_path.exists() or not (MODELS_DIR / "suitability_prototypes.pt").exists():
+        pytest.skip("Dog test fixture or suitability prototypes not found")
 
     with open(dog_path, "rb") as f:
         img_bytes = f.read()
@@ -163,18 +172,18 @@ def test_predict_endpoint_unsupported_dog_image_custom_cnn(client: TestClient):
     assert response.status_code == 200
     res = response.json()
 
-    assert res["status"] == "unsupported"
+    assert res["status"] == "potentially_unsupported"
     assert res["is_confident"] is False
+    assert res["is_supported"] is False
     assert res["is_suitable"] is False
-    assert "This image does not appear suitable for satellite land-use classification" in res["uncertainty_reason"]
-    assert "Please upload a satellite image containing one of the supported EuroSAT land-use classes" in res["uncertainty_reason"]
+    assert "not belong to the supported satellite" in res["uncertainty_reason"].lower()
 
 
 def test_predict_endpoint_unsupported_dog_image_resnet18(client: TestClient):
-    """Verify dog photo uploaded to ResNet-18 is flagged as unsupported and NOT accepted."""
+    """Verify dog photo uploaded to ResNet-18 is flagged as potentially_unsupported and NOT accepted."""
     dog_path = Path("tests/fixtures/ood/dog_golden_retriever.jpg")
-    if not dog_path.exists():
-        pytest.skip("Dog test fixture not found")
+    if not dog_path.exists() or not (MODELS_DIR / "suitability_prototypes.pt").exists():
+        pytest.skip("Dog test fixture or suitability prototypes not found")
 
     with open(dog_path, "rb") as f:
         img_bytes = f.read()
@@ -184,14 +193,18 @@ def test_predict_endpoint_unsupported_dog_image_resnet18(client: TestClient):
     assert response.status_code == 200
     res = response.json()
 
-    assert res["status"] == "unsupported"
+    assert res["status"] == "potentially_unsupported"
     assert res["is_confident"] is False
+    assert res["is_supported"] is False
     assert res["is_suitable"] is False
-    assert "This image does not appear suitable for satellite land-use classification" in res["uncertainty_reason"]
+    assert "not belong to the supported satellite" in res["uncertainty_reason"].lower()
 
 
 def test_predict_endpoint_unsupported_portraits_food_indoor(client: TestClient):
-    """Verify non-satellite photographs (portrait, food, indoor) are flagged as unsupported."""
+    """Verify non-satellite photographs (portrait, food, indoor) are flagged as potentially_unsupported."""
+    if not (MODELS_DIR / "suitability_prototypes.pt").exists():
+        pytest.skip("Suitability prototypes not found")
+
     ood_fixtures = [
         "human_portrait.jpg",
         "food_pasta_plate.jpg",
@@ -210,7 +223,56 @@ def test_predict_endpoint_unsupported_portraits_food_indoor(client: TestClient):
             response = client.post("/predict", files=files, data={"model": model_choice})
             assert response.status_code == 200
             res = response.json()
-            assert res["status"] == "unsupported", f"Expected unsupported for {fixture_name} on {model_choice}"
+            assert res["status"] == "potentially_unsupported", f"Expected potentially_unsupported for {fixture_name} on {model_choice}"
             assert res["is_confident"] is False
+            assert res["is_supported"] is False
             assert res["is_suitable"] is False
-            assert "This image does not appear suitable" in res["uncertainty_reason"]
+            assert "not belong to the supported satellite" in res["uncertainty_reason"].lower()
+
+
+@pytest.mark.parametrize("model_choice", ["resnet18", "custom_cnn"])
+def test_explain_endpoint_both_models(client: TestClient, valid_image_bytes: bytes, model_choice: str):
+    """Test POST /explain returns valid Grad-CAM heatmap and overlay for both models."""
+    files = {"file": ("test_tile.jpg", valid_image_bytes, "image/jpeg")}
+    response = client.post("/explain", files=files, data={"model": model_choice})
+    assert response.status_code == 200
+    res = response.json()
+
+    assert res["predicted_class"] in EUROSAT_CLASSES
+    assert res["target_class"] == res["predicted_class"]
+    assert res["is_predicted_class"] is True
+    assert res["model_name"] == model_choice
+    assert res["original_image_base64"].startswith("data:image/png;base64,")
+    assert res["heatmap_base64"].startswith("data:image/png;base64,")
+    assert res["overlay_base64"].startswith("data:image/png;base64,")
+    assert res["heatmap_stats"]["raw_max"] > 0.0
+    assert "not proof" in res["disclaimer"].lower()
+
+
+def test_explain_endpoint_target_class_and_validation(client: TestClient, valid_image_bytes: bytes):
+    """Test POST /explain supports target_class override and rejects invalid inputs."""
+    files = {"file": ("test_tile.jpg", valid_image_bytes, "image/jpeg")}
+    response = client.post(
+        "/explain",
+        files=files,
+        data={"model": "resnet18", "target_class": "River"},
+    )
+    assert response.status_code == 200
+    res = response.json()
+    assert res["target_class"] == "River"
+    assert res["target_index"] == EUROSAT_CLASSES.index("River")
+
+    bad_cls_resp = client.post(
+        "/explain",
+        files=files,
+        data={"model": "resnet18", "target_class": "Spaceship"},
+    )
+    assert bad_cls_resp.status_code == 400
+    assert "invalid target_class" in bad_cls_resp.json()["detail"].lower()
+
+    empty_resp = client.post(
+        "/explain",
+        files={"file": ("empty.jpg", b"", "image/jpeg")},
+        data={"model": "resnet18"},
+    )
+    assert empty_resp.status_code == 400

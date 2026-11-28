@@ -1,416 +1,298 @@
-# Satellite Land-Use Classifier
+# Satellite Land-Use Classifier (Earth Observer)
 
-An end-to-end deep learning application for classifying Sentinel-2 satellite image tiles into 10 land-use / land-cover (LULC) categories using the **EuroSAT RGB** dataset. Built with PyTorch, FastAPI, React + TypeScript + Tailwind CSS, and Grad-CAM visual explainability.
+An end-to-end, containerized deep learning web application for Sentinel-2 satellite land-use / land-cover (LULC) classification on **EuroSAT RGB**, featuring **Custom CNN** vs **ResNet-18 Transfer Learning**, **Grad-CAM visual explainability**, **calibrated Out-of-Distribution (OOD) detection**, a **FastAPI** backend, and a **React + TypeScript + Three.js** frontend.
 
 ---
 
 ## 1. Project Overview
 
-Land-Use and Land-Cover (LULC) mapping from Earth Observation (EO) satellite imagery is essential for urban planning, environmental monitoring, agricultural yield estimation, and natural resource management.
-
-This project implements:
-1. **Automated EuroSAT Acquisition & Validation**: Robust dataset integrity and corrupt image detection.
-2. **Reproducible Preprocessing Pipeline**: Deterministic evaluation preprocessing and domain-appropriate training augmentations (rotations, flips).
-3. **Custom CNN Baseline**: Lightweight 3-block convolutional network with Batch Normalization, ReLU, Global Average Pooling, trained from scratch.
-4. **ResNet-18 Transfer Learning**: ImageNet-pretrained backbone with staged fine-tuning (head training → selective layer unfreezing).
-5. **Rigorous Evaluation & Model Selection**: Evaluation against validation Macro F1 score, confusion matrices, per-class metrics, and error analysis.
-6. **Grad-CAM Visual Explainability**: Class-activation maps indicating tile regions influencing predictions.
-7. **FastAPI Backend**: Low-latency REST API with strict Pydantic schema validation, image decoding validation, and batch inference.
-8. **React + TypeScript + Tailwind Frontend**: Interactive dashboard with single tile inference, confidence scores, probability distributions, Grad-CAM overlays, and multi-tile land-cover grid visualization.
-9. **Engineering Best Practices**: Docker & Docker Compose deployment, pytest automated testing suite, and GitHub Actions CI.
+**Satellite Land-Use Classifier** classifies `64 x 64` optical satellite imagery into 10 land-use categories while guarding against unsupported out-of-domain inputs and visualizing spatial feature attributions via Grad-CAM.
 
 ---
 
-## 2. Dataset: EuroSAT RGB
+## 2. Problem Statement
 
-- **Sensor**: Sentinel-2 optical satellite imagery (European Space Agency).
-- **Format**: RGB 3-channel tiles, $64 \times 64$ pixels.
-- **Classes (10 total)**:
-  1. `AnnualCrop`
-  2. `Forest`
-  3. `HerbaceousVegetation`
-  4. `Highway`
-  5. `Industrial`
-  6. `Pasture`
-  7. `PermanentCrop`
-  8. `Residential`
-  9. `River`
-  10. `SeaLake`
+Automated LULC mapping from satellite tiles faces three practical challenges:
+1. Training lightweight CNNs from scratch underperforms deep pretrained backbones on fine-grained terrain textures.
+2. Closed-set Softmax classifiers silently assign high confidence to unrelated images (dogs, portraits, food, documents, noise).
+3. Black-box predictions lack spatial interpretability for human analysts.
 
 ---
 
-## 3. Project Architecture & Repository Layout
+## 3. Project Objectives
+
+- Benchmark a scratch-trained **Custom CNN** baseline against staged fine-tuned **ResNet-18** transfer learning on an untouched test split.
+- Provide **Grad-CAM** heatmaps and overlays for both architectures via `POST /explain`.
+- Implement and compare **MSP**, **Energy**, and **Mahalanobis** OOD detection (alongside structural & domain-prototype checks) with strict zero-leakage calibration.
+- Package the full-stack application with **Docker**, **Docker Compose**, **GitHub Actions CI/CD**, and cloud deployment blueprints.
+
+---
+
+## 4. Dataset Description
+
+- **Dataset**: EuroSAT RGB (Sentinel-2 optical satellite imagery).
+- **Size**: `27,000` RGB images (`64 x 64` pixels, 3 channels).
+- **Normalization Statistics**: EuroSAT empirical mean `[0.3444, 0.3803, 0.4078]`, std `[0.2026, 0.1368, 0.1156]`.
+
+---
+
+## 5. Supported Categories
+
+1. `AnnualCrop` (3,000)
+2. `Forest` (3,000)
+3. `HerbaceousVegetation` (3,000)
+4. `Highway` (2,500)
+5. `Industrial` (2,500)
+6. `Pasture` (2,000)
+7. `PermanentCrop` (2,500)
+8. `Residential` (3,000)
+9. `River` (2,500)
+10. `SeaLake` (3,000)
+
+---
+
+## 6. Dataset Split
+
+Deterministic stratified split (`seed = 42`, manifest in `data/processed/splits.json`):
+- **Training**: `18,900` images (70%)
+- **Validation**: `4,050` images (15%) — also partitioned 50/50 (`2,025` / `2,025`) for OOD calibration & OOD validation
+- **Testing**: `4,050` images (15%) — strictly held out for final accuracy and final OOD evaluation
+
+---
+
+## 7. Architecture Diagram
 
 ```text
-satellite-land-use-classifier/
-├── data/
-│   ├── raw/                 # Original EuroSAT image files
-│   └── processed/           # Processed datasets / split metadata
-├── notebooks/
-│   ├── 01_eda.ipynb         # Exploratory Data Analysis & visual inspections
-│   └── 02_error_analysis.ipynb # Systematic misclassification analysis
-├── src/
-│   ├── constants.py         # Single source of truth (classes, colors, paths)
-│   ├── config.py            # YAML configuration loader
-│   ├── data/                # Data download, integrity checking, split manager
-│   ├── preprocessing/       # PyTorch datasets and torchvision transforms
-│   ├── models/              # Custom CNN & ResNet-18 architectures
-│   ├── training/            # Training engine, early stopping, LR schedulers
-│   ├── evaluation/          # Macro F1, confusion matrices, per-class metrics
-│   ├── explainability/      # Grad-CAM implementation & heatmap generation
-│   └── inference/           # Unified model loader & inference engine
-├── app/
-│   ├── main.py              # FastAPI application factory
-│   ├── routes/              # /health, /predict, /predict/explain, /predict/batch, /classes
-│   ├── schemas/             # Pydantic input/output schemas
-│   └── services/            # Inference service wrapper
-├── frontend/                # React + TypeScript + Tailwind CSS dashboard
-├── tests/
-│   ├── unit/                # Unit tests (preprocessing, model shapes, transforms)
-│   ├── api/                 # FastAPI endpoint test client suites
-│   └── integration/         # End-to-end inference flow tests
-├── models/                  # Versioned checkpoints and artifact metadata
-├── configs/
-│   ├── base_config.yaml     # Global dataset & server settings
-│   ├── custom_cnn.yaml      # Baseline model hyperparameters
-│   └── resnet18.yaml        # Transfer learning & staged fine-tuning settings
-├── scripts/
-│   └── check_env.py         # Environment & configuration audit script
-├── docs/
-│   └── architecture.md      # Architectural design document & Viva notes
-├── requirements.txt         # Pinned Python dependencies
-├── Dockerfile               # Container build definition
-├── docker-compose.yml       # Local deployment composition
-└── README.md
+React 18 + TS + Three.js UI  ──HTTP/REST──▶  FastAPI Backend (/predict, /explain, /health, /classes, /model-metrics, /samples)
+                                                    │
+                    ┌───────────────────────────────┼───────────────────────────────┐
+                    ▼                               ▼                               ▼
+       OOD & Suitability Guard          PyTorch Inference Engine         GradCAMExplainer Engine
+   (Sanity + Prototypes + Mahalanobis)   (CustomCNN / ResNet18Transfer)   (Target Layer Gradients)
 ```
 
----
-
-## 4. Setup Instructions
-
-### Prerequisites
-- Python 3.10+
-- Node.js 18+ and npm
-- Git
-
-### Installation
-
-1. **Clone the repository:**
-   ```bash
-   git clone <repository_url>
-   cd satellite-land-use-classifier
-   ```
-
-2. **Create and activate a virtual environment:**
-   - **Windows (PowerShell):**
-     ```powershell
-     python -m venv .venv
-     .venv\Scripts\Activate.ps1
-     ```
-   - **Linux / macOS:**
-     ```bash
-     python3 -m venv .venv
-     source .venv/bin/activate
-     ```
-
-3. **Install Python dependencies:**
-   ```bash
-   pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
-
-4. **Verify environment setup:**
-   ```bash
-   python scripts/check_env.py
-   ```
+See [docs/architecture.md](docs/architecture.md) for the full system diagram.
 
 ---
 
-## 5. Single Image Inference
+## 8. Custom CNN Explanation
 
-Use `scripts/predict_image.py` to run inference on individual satellite tiles using the trained checkpoints:
+Defined in `src/models/custom_cnn.py`:
+- **3 Convolutional Blocks** (`3 -> 32 -> 64 -> 128` channels): `Conv2d(3x3) -> BatchNorm2d -> ReLU -> MaxPool2d(2)`.
+- **Head**: `AdaptiveAvgPool2d((1, 1)) -> Flatten -> Dropout(0.3) -> Linear(128, 10)`.
+- **Parameters**: `94,762` (trained from scratch).
+
+---
+
+## 9. ResNet-18 Explanation
+
+Defined in `src/models/resnet18.py`:
+- **Backbone**: ImageNet-1K pretrained `ResNet-18` (`11,181,642` parameters) with replaced `fc(512 -> 10)` classification head.
+- **Staged Fine-Tuning**: Phase 1 trains `fc` only; Phase 2 unfreezes `layer3`, `layer4`, and `fc` with differential learning rates.
+
+---
+
+## 10. Training Methodology
+
+- **Custom CNN**: 30 epochs max, `AdamW(lr=1e-3, wd=1e-4)`, `ReduceLROnPlateau` monitoring validation Macro F1, early stopping patience 6.
+- **ResNet-18**: Phase 1 (`10` epochs, `lr=1e-3`), Phase 2 (`15` epochs, `backbone_lr=5e-5`, `head_lr=2e-4`, `CosineAnnealingLR`).
+- **Augmentations (`src/preprocessing/transforms.py`)**: Random horizontal/vertical flips, discrete 90-degree rotations, mild color jitter; validation/test/inference use deterministic `Resize(64,64) -> ToTensor -> Normalize`.
+
+---
+
+## 11. Evaluation Results
+
+Reproduced on the untouched **4,050-image test set** (`reports/final/model_comparison.json`):
+
+| Metric | Custom CNN | ResNet-18 | Delta |
+|---|---:|---:|---:|
+| **Accuracy** | **75.31%** | **94.99%** | +19.68% |
+| **Macro Precision** | 0.7481 | 0.9484 | +0.2003 |
+| **Macro Recall** | 0.7485 | 0.9472 | +0.1987 |
+| **Macro F1-Score (Primary)** | **0.7406** | **0.9477** | +0.2071 |
+| **Weighted F1-Score** | 0.7503 | 0.9497 | +0.1994 |
+| **Parameters** | 94,762 | 11,181,642 | +11,086,880 |
+| **Batch CPU Latency / Image** | 0.73 ms | 1.25 ms | +0.51 ms |
+| **End-to-End API CPU Latency / Image** | 11.40 ms | 16.95 ms | +5.55 ms |
+
+*Note: GPU latency was not benchmarked as this host runs CPU-only PyTorch.*
+
+---
+
+## 12. Confusion Matrices
+
+Generated high-resolution confusion matrices and per-class breakdowns are stored in `reports/final/`:
+- `reports/final/custom_cnn_confusion_matrix.png` & `.csv`
+- `reports/final/resnet18_confusion_matrix.png` & `.csv`
+- `reports/final/per_class_f1_comparison.png` & `per_class_metrics.csv`
+- `reports/final/evaluation_report.md`
+
+---
+
+## 13. Grad-CAM Explanation
+
+Implemented in `src/explainability/gradcam.py`:
+- **Custom CNN target layer**: `features[-1].block[2]` (`16 x 16` spatial feature map).
+- **ResNet-18 target layer**: `backbone.layer4[-1]` (`2 x 2` spatial feature map).
+- Computes target-class gradients via activation hooks, global-average-pools weights, applies ReLU, normalizes to `[0, 1]`, bilinearly resizes to original image size, applies `COLORMAP_JET`, and blends onto the RGB input.
+- See [docs/GRADCAM_METHODOLOGY.md](docs/GRADCAM_METHODOLOGY.md) and `reports/final/gradcam_evaluation.md`.
+
+---
+
+## 14. OOD Detection Methodology
+
+Implemented in `src/inference/ood.py` & `src/inference/suitability.py` with thresholds calibrated strictly on validation/calibration splits (`configs/ood_config.yaml`):
+- **Comparison on Untouched Test Split (4,050 ID vs 420 OOD)**:
+  - **Custom CNN**: MSP AUROC `0.6804`, Energy AUROC `0.5535`, Mahalanobis AUROC **`0.9971`** (FPR@95 `1.19%`), Hybrid Gate (`mahalanobis` + `suitability`): ID FRR `4.00%`, OOD FAR **`0.00%`**.
+  - **ResNet-18**: MSP AUROC `0.8697`, Energy AUROC `0.9323`, Mahalanobis AUROC **`0.9831`** (FPR@95 `8.33%`), Hybrid Gate (`mahalanobis` + `suitability`): ID FRR `4.20%`, OOD FAR **`1.19%`**.
+- **Prediction Statuses**: `accepted`, `uncertain`, `potentially_unsupported`.
+- See [docs/OOD_METHODOLOGY.md](docs/OOD_METHODOLOGY.md) and `reports/final/ood_evaluation_report.md`.
+
+---
+
+## 15. Frontend Architecture
+
+Built with React 18, TypeScript, Vite, Lucide icons, and Three.js (`frontend/src/`):
+- `Hero.tsx` + `Earth3D.tsx`: Procedural 2048x1024 offline 3D Earth with orbital satellite beacon and WebGL fallback.
+- `ClassifierWorkspace.tsx`: Model switcher, drag-and-drop & sample tile loader, 3-state OOD/confidence dashboard, Top-3 & 10-class probability drawers.
+- `GradCAMPanel.tsx`: 3-panel Original / Heatmap / Overlay viewer with target-class selector, opacity slider, and model switching.
+- `ModelInsights.tsx` & `ClassesGrid.tsx`: Live `/model-metrics` sync and 10-class spectral guide.
+
+---
+
+## 16. Backend Architecture
+
+Built with FastAPI & Pydantic (`app/`):
+- `app/main.py`: Lifespan startup, configurable CORS, structured logging, `/api` prefix mounting, static SPA serving.
+- `app/services/model_service.py`: Lazy cached model loading, OOD scoring, Grad-CAM execution, graceful missing-model handling.
+- `app/routes/health.py` & `app/routes/predict.py`: Input validation (extension, empty check, 10 MB limit) and clean HTTP 400/503 responses.
+
+---
+
+## 17. API Documentation
+
+Interactive Swagger docs are served at `/docs` and ReDoc at `/redoc`:
+- `GET /health` — Service readiness (`healthy` or `degraded`), loaded models, device, version.
+- `GET /classes` — 10 EuroSAT classes with colors and descriptions.
+- `GET /model-metrics` — Evaluation comparison JSON and per-class CSV data.
+- `GET /samples` & `GET /samples/{class_name}/{filename}` — Curated EuroSAT sample tiles.
+- `POST /predict` — Multipart form (`file`, `model`, optional `confidence_threshold`); returns `status`, `is_confident`, `is_supported`, `ood_score`, `ood_threshold`, `detection_method`, `threshold_used`, `predicted_class`, `confidence`, `top3`, `all_probabilities`, `uncertainty_reason`.
+- `POST /explain` — Multipart form (`file`, `model`, optional `target_class`, optional `alpha`); returns PNG base64 `original_image_base64`, `heatmap_base64`, `overlay_base64`, `target_layer`, `heatmap_stats`, `disclaimer`.
+
+---
+
+## 18. Installation Instructions
 
 ```bash
-# Predict with fine-tuned ResNet-18
-python scripts/predict_image.py --image "data/raw/EuroSAT_RGB/Forest/Forest_1.jpg" --model resnet18
-
-# Predict with Custom CNN baseline
-python scripts/predict_image.py --image "data/raw/EuroSAT_RGB/Forest/Forest_1.jpg" --model custom_cnn
-
-# Side-by-side model comparison with Top-3 probability ranking and optional label check
-python scripts/predict_image.py --image "data/raw/EuroSAT_RGB/Forest/Forest_1.jpg" --model both --label Forest
-
-# Export structured JSON prediction results
-python scripts/predict_image.py --image "data/raw/EuroSAT_RGB/Forest/Forest_1.jpg" --model both --save-json prediction.json
+git clone https://github.com/ShubhamMishra99/satellite-land-cover-classifier.git
+cd satellite-land-cover-classifier
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Linux/macOS: source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+python scripts/check_env.py
 ```
 
-### Expected Output Example
-
-```text
-============================================================
-                 MODEL COMPARISON
-============================================================
-Image               : data/raw/EuroSAT_RGB/Forest/Forest_1.jpg
-Device              : CPU
-Original Image Size : 64x64
-Model Input Size    : 64x64 (Converted to RGB)
-------------------------------------------------------------
-
-Custom CNN:
-  Prediction : Forest
-  Confidence : 63.98%
-  Top 3:
-  1. Forest                    63.98%
-  2. River                     16.90%
-  3. SeaLake                    7.79%
-
-ResNet-18:
-  Prediction : Forest
-  Confidence : 99.96%
-  Top 3:
-  1. Forest                    99.96%
-  2. Pasture                    0.02%
-  3. HerbaceousVegetation       0.02%
-------------------------------------------------------------
-Agreement : YES
-============================================================
-```
-
-> **Note on Domain Generalization**: The models were trained on Sentinel-2 EuroSAT RGB imagery. Predictions on external satellite images or non-orthorectified photos may be unreliable if their spectral/spatial characteristics differ substantially from EuroSAT.
-
----
-
-## 6. Final Model Evaluation & Benchmark Comparison (Milestone 5)
-
-The final evaluation assesses both trained models on the **strictly untouched test partition** (4,050 satellite images across all 10 canonical classes, representing 15% stratified EuroSAT data).
-
-### Running Final Evaluation
-
+Frontend dependencies:
 ```bash
-# Evaluate both Custom CNN and ResNet-18 head-to-head (default)
-python scripts/evaluate_models.py
-
-# Evaluate ResNet-18 only
-python scripts/evaluate_models.py --model resnet18
-
-# Evaluate Custom CNN only
-python scripts/evaluate_models.py --model custom_cnn
-
-# Custom batch size or destination directory
-python scripts/evaluate_models.py --batch-size 128 --output-dir reports/evaluation
-
-# Run the evaluation smoke test
-python scripts/smoke_test_evaluation.py
-```
-
-### Verified Test Partition Results
-
-| Evaluation Metric / Dimension | Custom CNN (Baseline) | ResNet-18 (Transfer Learning) | Delta (ResNet-18 - CNN) | Top Performer |
-|---|---|---|---|---|
-| **Test Accuracy** | **75.31%** (0.7531) | **94.99%** (0.9499) | **+19.68%** (+0.1968) | **ResNet-18** |
-| **Macro Precision** | 0.7481 | 0.9484 | +0.2003 | **ResNet-18** |
-| **Macro Recall** | 0.7485 | 0.9472 | +0.1987 | **ResNet-18** |
-| **Macro F1-Score (Primary)** | **0.7406** | **0.9477** | **+0.2071** (+20.71%) | **ResNet-18** |
-| **Weighted F1-Score** | 0.7503 | 0.9497 | +0.1994 | **ResNet-18** |
-| **Total Parameter Count** | **94,762** | 11,181,642 | +11,086,880 | **Custom CNN (118x lighter)** |
-| **Inference Time (Full Test Set)** | **6.71 s** | 10.35 s | +3.63 s | **Custom CNN** |
-| **Average Latency per Image** | **1.66 ms** | 2.56 ms | +0.90 ms | **Custom CNN** |
-| **Total Test Misclassifications** | 1,000 / 4,050 | **203 / 4,050** | **-797 errors (-79.7%)** | **ResNet-18** |
-
-### Evaluated Metrics
-
-1. **Accuracy**: Fraction of all test samples correctly predicted: $\frac{\text{Correct}}{\text{Total}}$.
-2. **Macro Precision & Recall**: Arithmetic unweighted mean of per-class precision and recall.
-3. **Macro F1-Score (Primary Metric)**: Harmonic mean of precision and recall averaged equally across all 10 classes:
-   $$\text{Macro } F_1 = \frac{1}{C} \sum_{c=1}^{C} \frac{2 \cdot P_c \cdot R_c}{P_c + R_c}$$
-4. **Weighted F1-Score**: Support-weighted mean of per-class F1-scores.
-5. **Per-Class Metrics**: Precision, Recall, F1-Score, and Support for each of the 10 canonical EuroSAT classes.
-
-### Generated Artifacts Location
-
-All evaluation artifacts are saved in `reports/evaluation/`:
-- `reports/evaluation/custom_cnn_metrics.json`: Custom CNN overall and per-class metrics.
-- `reports/evaluation/resnet18_metrics.json`: ResNet-18 overall and per-class metrics.
-- `reports/evaluation/model_comparison.json`: Side-by-side JSON comparison.
-- `reports/evaluation/model_comparison.csv`: Side-by-side tabular comparison.
-- `reports/evaluation/per_class_metrics.csv`: Per-class support, precision, recall, and F1 with deltas.
-- `reports/evaluation/custom_cnn_confusion_matrix.png`: High-res (300 DPI) Custom CNN confusion heatmap.
-- `reports/evaluation/custom_cnn_confusion_matrix.csv`: Raw and normalized counts.
-- `reports/evaluation/resnet18_confusion_matrix.png`: High-res (300 DPI) ResNet-18 confusion heatmap.
-- `reports/evaluation/resnet18_confusion_matrix.csv`: Raw and normalized counts.
-- `reports/evaluation/per_class_f1_comparison.png`: Side-by-side bar chart of per-class F1-scores.
-- `reports/evaluation/error_analysis.csv`: Sample-level diagnostics with image paths, predictions, confidences.
-- `reports/evaluation/evaluation_report.md`: Complete evaluation report.
-
-### Confusion Matrix Interpretation Guide
-
-- **Rows** correspond to ground-truth labels (**True Class**).
-- **Columns** correspond to model predictions (**Predicted Class**).
-- **Diagonal cells** indicate correctly identified land-cover tiles.
-- **Off-diagonal cells** indicate confusion/misclassification. For example:
-  - Row `Highway`, Column `River`: High count indicates highways misclassified as rivers (linear spectral overlap).
-  - Row `Forest`, Column `Pasture`: High count in baseline CNN indicates green vegetation texture confusion, largely eliminated by ResNet-18.
-- Normalized confusion matrices display each cell as a percentage of true class support (row sum = 100%).
-
-### Key Methodological & Academic Insights
-
-#### 1. Why Macro F1 Differs from Simple Accuracy
-Accuracy weights every image equally. If a dataset has class imbalance or certain classes are disproportionately easy (e.g. `Residential` or `SeaLake`), high accuracy can mask complete failure on subtle classes (e.g. `Highway` or `River`). **Macro F1** computes unweighted class averages, penalizing any model that sacrifices difficult classes.
-
-#### 2. Why the Test Set Must Never Be Used for Model Selection
-Using test data to choose hyperparameters, learning rates, epochs, or model architectures induces **information leakage** and **optimistic selection bias**. The test partition must remain sealed until final evaluation to guarantee an unbiased estimate of real-world generalization performance.
-
-#### 3. Why Validation Performance May Differ from Test Performance
-- **Checkpoint Selection Bias**: Checkpoints are chosen at the epoch where validation Macro F1 peaks (e.g. ResNet-18 achieved 0.9309 val Macro F1). The validation score reflects peak performance on that specific partition.
-- **Stochastic Sampling Variance**: While both partitions are stratified 15% splits, slight variance in difficult tiles exists across partitions. Here, ResNet-18 generalized exceptionally well on the test set, achieving **0.9477 Macro F1** and **94.99% Accuracy**.
-
----
-
-## 7. Earth Observer Web Application (Milestone 6: Premium MVP with 3D Earth)
-
-The **Earth Observer** web application is a full-stack Earth Observation platform featuring a cinematic deep-space aesthetic, an interactive rotating 3D Earth visualizer, and a real deep learning satellite land-use inference pipeline.
-
-### Web Application Architecture
-
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                   React 18 + TypeScript Frontend             │
-│  - Three.js 3D Rotating Earth (Atmosphere, Stars, Orbit)     │
-│  - Satellite Image Intelligence Workspace (Drag & Drop)     │
-│  - Interactive Model Selector (ResNet-18 vs Custom CNN)      │
-│  - Top-3 Probability Bars & Full 10-Class Distribution      │
-│  - Deep-Space Glassmorphism Design System (Vanilla CSS)      │
-└──────────────────────────────┬──────────────────────────────┘
-                               │ HTTP REST API (/predict, /health)
-┌──────────────────────────────▼──────────────────────────────┐
-│                    FastAPI Backend Engine                   │
-│  - GET  /health         (Live model availability & device)  │
-│  - GET  /classes        (10 EuroSAT classes & color palettes)│
-│  - GET  /samples        (Curated demo satellite tiles)      │
-│  - POST /predict        (Real-time PyTorch model inference) │
-│  - Static Mount         (Serves compiled frontend at /)     │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-┌──────────────────────────────▼──────────────────────────────┐
-│                  PyTorch Inference Pipeline                 │
-│  - ResNet-18 Transfer Learning (models/resnet18_best.pt)    │
-│  - Custom CNN Baseline         (models/custom_cnn_best.pt)  │
-│  - Deterministic Preprocessing (Resize, ToTensor, Normalize)│
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Running the Application (Windows Commands)
-
-#### Option 1: Unified Single-Server Mode (Recommended)
-FastAPI automatically serves the production-compiled frontend bundle at `http://127.0.0.1:8000/`:
-
-```powershell
-# 1. Build the frontend bundle (one-time build)
 cd frontend
-npm run build
+npm ci
 cd ..
+```
 
-# 2. Launch the FastAPI server
+---
+
+## 19. Model Checkpoint Download Instructions
+
+Large `.pt` binaries are excluded from Git (`models/*.pt` in `.gitignore`).
+1. Verify existing local checkpoints:
+   ```bash
+   python scripts/download_models.py --verify-only
+   ```
+2. Export slimmed inference-only checkpoints (reduces `resnet18_best.pt` from `122.86 MiB` to `42.73 MiB`):
+   ```bash
+   python scripts/export_inference_weights.py
+   ```
+3. To download hosted checkpoints in fresh environments, copy `.env.example` to `.env`, set `HF_MODEL_REPO_ID` or per-file `*_URL` variables, and run:
+   ```bash
+   python scripts/download_models.py
+   ```
+
+---
+
+## 20. Local Execution Instructions
+
+### Unified Single-Server Mode
+```bash
+cd frontend && npm run build && cd ..
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-Open **`http://127.0.0.1:8000`** in your browser.
+Open `http://127.0.0.1:8000` (API docs at `http://127.0.0.1:8000/docs`).
 
-#### Option 2: Live Development Mode (Hot-Reloading)
-Run backend and frontend concurrently in two separate terminal windows:
+### Development Mode (Hot Reload)
+- Terminal 1: `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`
+- Terminal 2: `cd frontend && npm run dev` (open `http://localhost:5173`).
 
-**Terminal 1 (FastAPI Backend):**
-```powershell
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+---
+
+## 21. Docker Setup
+
+Multi-container stack (`Dockerfile.backend`, `frontend/Dockerfile`, `docker-compose.yml`):
+```bash
+docker compose up --build
+```
+- Frontend (Nginx): `http://localhost:3000`
+- Backend API (FastAPI): `http://localhost:8000`
+
+Single-container unified build (`Dockerfile`):
+```bash
+docker build -t satellite-classifier .
+docker run -p 8000:8000 -v $(pwd)/models:/app/models satellite-classifier
 ```
 
-**Terminal 2 (Vite Frontend):**
-```powershell
+---
+
+## 22. Cloud Deployment
+
+Deployment manifests are provided for:
+- **Render**: `render.yaml`
+- **Railway**: `railway.toml`
+- **Hugging Face Spaces / Generic Docker**: root `Dockerfile`
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for complete setup, RAM sizing recommendations, and verification steps.
+
+---
+
+## 23. Testing Instructions
+
+```bash
+# Backend unit, API, and integration tests
+pytest tests/ -v
+
+# Frontend tests, typecheck, and production build
 cd frontend
-npm run dev
+npm test
+npx tsc --noEmit
+npm run build
 ```
-Open **`http://localhost:5173`** in your browser (Vite automatically proxies API requests to `http://127.0.0.1:8000`).
 
-### User Workflow: Upload & Classify Satellite Tiles
-
-1. **Explore the Hero Landing Page**: View the rotating 3D Earth, starfield, and orbital ring with live telemetry badges. The navigation bar displays **`LOCAL MODEL READY (CPU)`**.
-2. **Navigate to the Workspace**: Click **"Explore Classification"** to smooth-scroll down to the **Satellite Image Intelligence** panel.
-3. **Select a Target Model**:
-   - **ResNet-18 Transfer Learning** (Default: 94.99% test accuracy, 11.2M parameters).
-   - **Custom CNN Baseline** (75.31% test accuracy, 94.8K parameters).
-4. **Choose an Input Image**:
-   - **Quick Test Demo Tiles**: Click any of the 10 curated EuroSAT sample chips (`Forest`, `SeaLake`, `Residential`, `Highway`, etc.) for immediate one-click testing.
-   - **Upload Local Image**: Drag and drop any satellite tile (`.jpg`, `.jpeg`, `.png`) or click **"Browse Files"**.
-5. **Execute AI Inference**: Click **"Analyze Image"**. The backend performs real deterministic preprocessing, runs forward inference, and calculates Softmax probabilities.
-6. **Inspect Results**:
-   - Primary Predicted Land-Cover Class with assigned hex color.
-   - Exact Confidence percentage.
-   - Top-3 candidate predictions with animated horizontal probability bars.
-   - Forward pass execution latency in milliseconds.
-   - Optional expandable view showing all 10 class probabilities.
-
-### 3D Earth Visualizer & Texture Architecture
-
-- **Rendering Engine**: Three.js (`three` v0.160.0) rendering a 64×64 segment `SphereGeometry`.
-- **Texture Generation**: High-resolution (2048×1024) equirectangular procedural canvas texture generated via multi-frequency Fractal Brownian Motion (fBm) noise with realistic ocean bathymetry, continental landmasses, arid regions, lush vegetation, and polar ice caps.
-- **Self-Contained & 100% Offline**: Requires zero external network downloads, eliminating CORS errors and broken asset links during offline viva demonstrations.
-- **Lighting & Atmosphere**: Sun key light + ambient space light + dual-mesh additive atmosphere rim glow (`#00E5FF`).
-- **Orbital Ring & Satellite**: Elliptical orbit tilted at Earth's 23.5° axial obliquity with an orbiting satellite beacon.
-- **Graceful WebGL Fallback**: Automatically displays an animated celestial CSS/SVG card if WebGL context creation fails.
-- **Performance & Battery Saving**: Integrated `IntersectionObserver` pauses Three.js render loop when scrolled off-screen; respects `prefers-reduced-motion`.
-
-### Known Limitations
-
-1. **Closed-Set Classification**: Models are closed-set classifiers over the 10 EuroSAT land-use classes. Non-satellite photos (people, vehicles, domestic animals) will be projected onto one of the 10 classes.
-2. **Sensor Spatial Resolution**: Optimized for Sentinel-2 optical tiles ($64 \times 64$ pixels, 10 m/pixel ground sample distance). Very high-resolution drone imagery or non-overhead oblique photos may exhibit domain shift.
+See [docs/TESTING.md](docs/TESTING.md) for test coverage details.
 
 ---
 
-## 8. Incremental Development Roadmap
+## 24. Known Limitations
 
-- [x] **Milestone 0: Project Audit & Setup** (Repository structure, configs, constants, env validation)
-- [x] **Milestone 1: Dataset Acquisition & Validation** (Download, corruption check, split management, EDA)
-- [x] **Milestone 2: Preprocessing & DataLoaders** (Deterministic eval transforms, training augmentations, unit tests)
-- [x] **Milestone 3: Custom CNN Baseline** (Architecture, training loop, early stopping, validation curves)
-- [x] **Milestone 4: ResNet-18 Transfer Learning** (Staged fine-tuning, validation model comparison)
-- [x] **Milestone 5: Final Evaluation & Error Analysis** (Test partition evaluation, confusion matrices, error analysis reports)
-- [x] **Milestone 6: Premium MVP with 3D Earth Visualization** (FastAPI backend, React 18, Three.js 3D Earth, full-stack integration)
-- [ ] **Milestone 7: Grad-CAM Visual Explainability** (Heatmap generator, overlay API endpoints, visual explanation cards)
-- [ ] **Milestone 8: Tile-Level Land-Cover Grid Analysis** (Batch upload, spatial grid display, regional land-cover breakdown)
-- [ ] **Milestone 9: Docker Containerization & CI/CD** (Docker Compose multi-stage build, GitHub Actions automated CI)
+1. **Closed-Set EuroSAT Scope**: Optimized for European `64x64` Sentinel-2 RGB patches; non-EuroSAT satellite resolutions or heavy cloud cover may degrade accuracy.
+2. **Imperfect OOD Boundary**: OOD photos sharing dominant textures with water or vegetation (e.g., CIFAR-10 ships on water, airplanes on blue sky, deer in grass) accounted for `5/420` (`1.19%`) false acceptances on ResNet-18's hybrid OOD gate.
+3. **ResNet-18 Grad-CAM Resolution**: Stride-32 downsampling produces a `2 x 2` feature grid at `layer4[-1]` on `64 x 64` inputs before upsampling.
+4. **Local Docker Engine & External Cloud Auth**: On this workstation, Docker Desktop daemon was stopped and external GitHub/HF/Render credentials were not logged in, so cloud deployment and live container image builds require user authentication/daemon startup.
 
 ---
 
-## 9. Academic Defense & Viva Alignment
+## 25. Future Improvements
 
-- **Why EuroSAT?** Standard benchmark with 10 distinct spectral/spatial patterns in Sentinel-2 optical imagery.
-- **Why Macro F1 over simple Accuracy?** Macro F1 treats each land-cover class equally regardless of class imbalance, penalizing models that perform poorly on rarer or harder classes.
-- **Why 3D Earth Visualization?** Provides spatial context for satellite remote sensing and elevates the portfolio presentation from a basic model script into a functional Earth Observation intelligence platform.
-- **Why Uncertainty Thresholding over Naive Closed-Set Prediction?** Standard closed-set softmax models will unconditionally assign 100% of probability mass across the 10 training classes even when presented with a dog photograph, human portrait, or random noise. Incorporating empirical uncertainty thresholds prevents blind misclassification of unsupported inputs.
-
----
-
-## 10. Uncertainty Detection & Out-of-Distribution (OOD) Awareness
-
-### Empirical Validation Threshold Selection (Held-Out Validation Partition, N=4,050)
-The maximum Softmax probability (MSP) operating thresholds were calibrated exclusively on the **EuroSAT validation split** (preserving the test set untouched):
-
-| Model | Operating Threshold ($\tau$) | EuroSAT Validation Acceptance | EuroSAT False Rejection Rate (FRR) | Rationale |
-| :--- | :---: | :---: | :---: | :--- |
-| **ResNet-18 Transfer** | `0.60` | **96.42%** | **3.58%** | Sharp softmax calibration; filters ambiguous inputs while retaining >96% of valid tiles. |
-| **Custom CNN Baseline** | `0.40` | **88.35%** | **11.65%** | Flatter logits due to training from scratch; balanced to avoid excessive false rejection. |
-
-### API Schema Integration & Backward Compatibility
-The API response schema introduces dedicated uncertainty fields while preserving all existing prediction keys:
-- `status`: `"accepted"` vs `"potentially_unsupported"`
-- `is_confident`: `true` if confidence $\ge \tau$, `false` otherwise
-- `threshold_used`: Float threshold evaluated (default or client-specified)
-- `uncertainty_reason`: Detailed explanation provided when prediction is uncertain
-
-### Scientific Limitations of Maximum Softmax Probability (MSP)
-1. **Texture Triggering**: When an OOD image contains dominant textures matching in-domain spectral signatures (e.g., green grass background in a dog photo), deep networks may still produce high confidence (e.g., predicting `HerbaceousVegetation`).
-2. **High-Frequency Noise**: Deep ReLU networks can yield high confidence on uniform noise due to corner/edge filter activations.
-3. **Future Roadmap for Production OOD Detection**:
-   - Penultimate Layer Mahalanobis Distance (Lee et al., 2018)
-   - Free Energy Scoring (Liu et al., 2020)
-   - Autoencoder Reconstruction Error Validation
-
+- Multi-spectral Sentinel-2 (13-band) support beyond RGB channels.
+- Higher-resolution Grad-CAM++ / Score-CAM or multi-layer fusion (`layer3` + `layer4`) for sharper spatial localization.
+- Batch GeoTIFF tile grid mapping with interactive spatial heatmaps.
+- Public hosting via Hugging Face Spaces (16 GB RAM free tier) once model artifacts are uploaded to a Hugging Face model repository.

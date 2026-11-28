@@ -1,0 +1,1746 @@
+{
+  "split_counts": {
+    "fit_train_id": 18900,
+    "calib_id": 2025,
+    "calib_ood": 210,
+    "val_id": 2025,
+    "val_ood": 210,
+    "test_id": 4050,
+    "test_ood": 420
+  },
+  "comparison_table": [
+    {
+      "model": "custom_cnn",
+      "method": "msp",
+      "threshold": 0.4,
+      "val_auroc": 0.6451,
+      "test_auroc": 0.6804,
+      "test_aupr_in": 0.9458,
+      "test_aupr_out": 0.1985,
+      "test_fpr95": 0.8095,
+      "test_det_acc": 0.8385,
+      "test_bal_acc": 0.595,
+      "test_frr_id": 0.1052,
+      "test_far_ood": 0.7048
+    },
+    {
+      "model": "custom_cnn",
+      "method": "energy",
+      "threshold": 2.5079,
+      "val_auroc": 0.5334,
+      "test_auroc": 0.5535,
+      "test_aupr_in": 0.9241,
+      "test_aupr_out": 0.0987,
+      "test_fpr95": 0.9952,
+      "test_det_acc": 0.8993,
+      "test_bal_acc": 0.4963,
+      "test_frr_id": 0.0074,
+      "test_far_ood": 1.0
+    },
+    {
+      "model": "custom_cnn",
+      "method": "mahalanobis",
+      "threshold": -17.3,
+      "val_auroc": 0.9982,
+      "test_auroc": 0.9971,
+      "test_aupr_in": 0.9997,
+      "test_aupr_out": 0.9744,
+      "test_fpr95": 0.0119,
+      "test_det_acc": 0.972,
+      "test_bal_acc": 0.9771,
+      "test_frr_id": 0.0291,
+      "test_far_ood": 0.0167
+    },
+    {
+      "model": "custom_cnn",
+      "method": "suitability_prototype",
+      "threshold": 0.6109,
+      "val_auroc": 0.998,
+      "test_auroc": 0.9983,
+      "test_aupr_in": 0.9998,
+      "test_aupr_out": 0.9743,
+      "test_fpr95": 0.0071,
+      "test_det_acc": 0.9868,
+      "test_bal_acc": 0.9852,
+      "test_frr_id": 0.0128,
+      "test_far_ood": 0.0167
+    },
+    {
+      "model": "resnet18",
+      "method": "msp",
+      "threshold": 0.6,
+      "val_auroc": 0.8775,
+      "test_auroc": 0.8697,
+      "test_aupr_in": 0.9829,
+      "test_aupr_out": 0.3839,
+      "test_fpr95": 0.6452,
+      "test_det_acc": 0.9007,
+      "test_bal_acc": 0.6165,
+      "test_frr_id": 0.0336,
+      "test_far_ood": 0.7333
+    },
+    {
+      "model": "resnet18",
+      "method": "energy",
+      "threshold": 3.7428,
+      "val_auroc": 0.9308,
+      "test_auroc": 0.9323,
+      "test_aupr_in": 0.9916,
+      "test_aupr_out": 0.6327,
+      "test_fpr95": 0.3333,
+      "test_det_acc": 0.9251,
+      "test_bal_acc": 0.8018,
+      "test_frr_id": 0.0464,
+      "test_far_ood": 0.35
+    },
+    {
+      "model": "resnet18",
+      "method": "mahalanobis",
+      "threshold": -28.5212,
+      "val_auroc": 0.9832,
+      "test_auroc": 0.9831,
+      "test_aupr_in": 0.9977,
+      "test_aupr_out": 0.9079,
+      "test_fpr95": 0.0833,
+      "test_det_acc": 0.9597,
+      "test_bal_acc": 0.9138,
+      "test_frr_id": 0.0296,
+      "test_far_ood": 0.1429
+    },
+    {
+      "model": "resnet18",
+      "method": "suitability_prototype",
+      "threshold": 0.6109,
+      "val_auroc": 0.998,
+      "test_auroc": 0.9983,
+      "test_aupr_in": 0.9998,
+      "test_aupr_out": 0.9743,
+      "test_fpr95": 0.0071,
+      "test_det_acc": 0.9868,
+      "test_bal_acc": 0.9852,
+      "test_frr_id": 0.0128,
+      "test_far_ood": 0.0167
+    }
+  ],
+  "models": {
+    "custom_cnn": {
+      "mahalanobis_normalize_features": false,
+      "mahalanobis_checkpoint": "C:/Users/DELL/OneDrive/Desktop/College/OJT/models/ood_mahalanobis_custom_cnn.pt",
+      "best_native_method_by_val_auroc": "mahalanobis",
+      "methods": {
+        "msp": {
+          "calibrated_threshold": 0.4,
+          "calibration_metrics": {
+            "auroc": 0.6172,
+            "aupr_in": 0.9361,
+            "aupr_out": 0.1757,
+            "fpr_at_95_tpr": 0.8476,
+            "threshold_95tpr": 0.3444,
+            "threshold": 0.4,
+            "detection_accuracy": 0.8157,
+            "balanced_accuracy": 0.5376,
+            "frr_id": 0.12,
+            "far_ood": 0.8048
+          },
+          "validation_metrics": {
+            "auroc": 0.6451,
+            "aupr_in": 0.938,
+            "aupr_out": 0.1633,
+            "fpr_at_95_tpr": 0.8857,
+            "threshold_95tpr": 0.335,
+            "threshold": 0.4,
+            "detection_accuracy": 0.8264,
+            "balanced_accuracy": 0.5649,
+            "frr_id": 0.1131,
+            "far_ood": 0.7571
+          },
+          "test_metrics": {
+            "auroc": 0.6804,
+            "aupr_in": 0.9458,
+            "aupr_out": 0.1985,
+            "fpr_at_95_tpr": 0.8095,
+            "threshold_95tpr": 0.3432,
+            "threshold": 0.4,
+            "detection_accuracy": 0.8385,
+            "balanced_accuracy": 0.595,
+            "frr_id": 0.1052,
+            "far_ood": 0.7048
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.7313
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 0.7241,
+              "mean_score": 0.4785
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.9001
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.9841
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.9882
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.4091
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.73
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 0.6829,
+              "mean_score": 0.5677
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 0.7297,
+              "mean_score": 0.5568
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 0.7442,
+              "mean_score": 0.556
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 0.6341,
+              "mean_score": 0.5059
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 0.814,
+              "mean_score": 0.5877
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 0.8095,
+              "mean_score": 0.5571
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 0.6667,
+              "mean_score": 0.5284
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 0.5385,
+              "mean_score": 0.4813
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 0.5652,
+              "mean_score": 0.4633
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.9391
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.6096
+            }
+          },
+          "false_accepted_count": 296,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_004_horse.jpg",
+              "category": "natural_horse",
+              "score": 0.6686
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_005_truck.jpg",
+              "category": "natural_truck",
+              "score": 0.443
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_006_frog.jpg",
+              "category": "natural_frog",
+              "score": 0.8682
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_007_truck.jpg",
+              "category": "natural_truck",
+              "score": 0.4627
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_008_horse.jpg",
+              "category": "natural_horse",
+              "score": 0.8198
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_011_deer.jpg",
+              "category": "natural_deer",
+              "score": 0.5001
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_012_frog.jpg",
+              "category": "natural_frog",
+              "score": 0.4045
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_013_automobile.jpg",
+              "category": "natural_automobile",
+              "score": 0.5399
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_014_horse.jpg",
+              "category": "natural_horse",
+              "score": 0.4964
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_015_dog.jpg",
+              "category": "dog",
+              "score": 0.5831
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_016_dog.jpg",
+              "category": "dog",
+              "score": 0.6061
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_018_bird.jpg",
+              "category": "natural_bird",
+              "score": 0.6212
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_019_frog.jpg",
+              "category": "natural_frog",
+              "score": 0.5328
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_020_deer.jpg",
+              "category": "natural_deer",
+              "score": 0.8725
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_021_truck.jpg",
+              "category": "natural_truck",
+              "score": 0.5952
+            }
+          ]
+        },
+        "energy": {
+          "calibrated_threshold": 2.5079,
+          "calibration_metrics": {
+            "auroc": 0.5135,
+            "aupr_in": 0.9163,
+            "aupr_out": 0.089,
+            "fpr_at_95_tpr": 0.9952,
+            "threshold_95tpr": 2.7839,
+            "threshold": 2.5079,
+            "detection_accuracy": 0.9011,
+            "balanced_accuracy": 0.4973,
+            "frr_id": 0.0054,
+            "far_ood": 1.0
+          },
+          "validation_metrics": {
+            "auroc": 0.5334,
+            "aupr_in": 0.9176,
+            "aupr_out": 0.0956,
+            "fpr_at_95_tpr": 0.9857,
+            "threshold_95tpr": 2.8263,
+            "threshold": 2.5079,
+            "detection_accuracy": 0.8984,
+            "balanced_accuracy": 0.4958,
+            "frr_id": 0.0084,
+            "far_ood": 1.0
+          },
+          "test_metrics": {
+            "auroc": 0.5535,
+            "aupr_in": 0.9241,
+            "aupr_out": 0.0987,
+            "fpr_at_95_tpr": 0.9952,
+            "threshold_95tpr": 2.8347,
+            "threshold": 2.5079,
+            "detection_accuracy": 0.8993,
+            "balanced_accuracy": 0.4963,
+            "frr_id": 0.0074,
+            "far_ood": 1.0
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 3.2373
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.0143
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 3.9273
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 6.4566
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 12.637
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 2.9255
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 3.5811
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.7421
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.5713
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.0009
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.0986
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.0156
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.1172
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.0162
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 3.7864
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.0127
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 12.0519
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 4.4113
+            }
+          },
+          "false_accepted_count": 420,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_000_horse.jpg",
+              "category": "natural_horse",
+              "score": 3.2509
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_001_truck.jpg",
+              "category": "natural_truck",
+              "score": 3.6414
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_002_cat.jpg",
+              "category": "natural_cat",
+              "score": 3.262
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_003_ship.jpg",
+              "category": "natural_ship",
+              "score": 2.8514
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_004_horse.jpg",
+              "category": "natural_horse",
+              "score": 3.9989
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_005_truck.jpg",
+              "category": "natural_truck",
+              "score": 3.4433
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_006_frog.jpg",
+              "category": "natural_frog",
+              "score": 4.9501
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_007_truck.jpg",
+              "category": "natural_truck",
+              "score": 5.2099
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_008_horse.jpg",
+              "category": "natural_horse",
+              "score": 3.912
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_009_bird.jpg",
+              "category": "natural_bird",
+              "score": 2.9912
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_010_cat.jpg",
+              "category": "natural_cat",
+              "score": 4.0654
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_011_deer.jpg",
+              "category": "natural_deer",
+              "score": 3.5913
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_012_frog.jpg",
+              "category": "natural_frog",
+              "score": 3.4173
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_013_automobile.jpg",
+              "category": "natural_automobile",
+              "score": 5.1442
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_014_horse.jpg",
+              "category": "natural_horse",
+              "score": 3.8392
+            }
+          ]
+        },
+        "mahalanobis": {
+          "calibrated_threshold": -17.3,
+          "calibration_metrics": {
+            "auroc": 0.9974,
+            "aupr_in": 0.9997,
+            "aupr_out": 0.9788,
+            "fpr_at_95_tpr": 0.0143,
+            "threshold_95tpr": -16.2475,
+            "threshold": -17.3,
+            "detection_accuracy": 0.9691,
+            "balanced_accuracy": 0.9744,
+            "frr_id": 0.0321,
+            "far_ood": 0.019
+          },
+          "validation_metrics": {
+            "auroc": 0.9982,
+            "aupr_in": 0.9998,
+            "aupr_out": 0.9869,
+            "fpr_at_95_tpr": 0.0048,
+            "threshold_95tpr": -16.0244,
+            "threshold": -17.3,
+            "detection_accuracy": 0.9714,
+            "balanced_accuracy": 0.9757,
+            "frr_id": 0.0296,
+            "far_ood": 0.019
+          },
+          "test_metrics": {
+            "auroc": 0.9971,
+            "aupr_in": 0.9997,
+            "aupr_out": 0.9744,
+            "fpr_at_95_tpr": 0.0119,
+            "threshold_95tpr": -16.1196,
+            "threshold": -17.3,
+            "detection_accuracy": 0.972,
+            "balanced_accuracy": 0.9771,
+            "frr_id": 0.0291,
+            "far_ood": 0.0167
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -46.5865
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 0.069,
+              "mean_score": -31.0574
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -80.0757
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -49.7696
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -75.2988
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -30.3737
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -41.363
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -37.2628
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -33.0154
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 0.0233,
+              "mean_score": -33.4965
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 0.0244,
+              "mean_score": -29.8235
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -33.9938
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 0.0476,
+              "mean_score": -37.2057
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -33.0921
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -29.8266
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 0.0217,
+              "mean_score": -31.8545
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -56.948
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -58.2605
+            }
+          },
+          "false_accepted_count": 7,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_041_dog.jpg",
+              "category": "dog",
+              "score": -16.678
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_120_bird.jpg",
+              "category": "natural_bird",
+              "score": -16.0589
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_127_cat.jpg",
+              "category": "natural_cat",
+              "score": -15.8124
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_215_dog.jpg",
+              "category": "dog",
+              "score": -16.2175
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_233_frog.jpg",
+              "category": "natural_frog",
+              "score": -15.5324
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_257_truck.jpg",
+              "category": "natural_truck",
+              "score": -15.9721
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_395_frog.jpg",
+              "category": "natural_frog",
+              "score": -15.8809
+            }
+          ]
+        },
+        "suitability_prototype": {
+          "calibrated_threshold": 0.6109,
+          "calibration_metrics": {
+            "auroc": 0.9989,
+            "aupr_in": 0.9999,
+            "aupr_out": 0.9899,
+            "fpr_at_95_tpr": 0.0,
+            "threshold_95tpr": 0.6556,
+            "threshold": 0.6109,
+            "detection_accuracy": 0.9875,
+            "balanced_accuracy": 0.991,
+            "frr_id": 0.0133,
+            "far_ood": 0.0048
+          },
+          "validation_metrics": {
+            "auroc": 0.998,
+            "aupr_in": 0.9998,
+            "aupr_out": 0.9852,
+            "fpr_at_95_tpr": 0.0095,
+            "threshold_95tpr": 0.655,
+            "threshold": 0.6109,
+            "detection_accuracy": 0.9852,
+            "balanced_accuracy": 0.9854,
+            "frr_id": 0.0148,
+            "far_ood": 0.0143
+          },
+          "test_metrics": {
+            "auroc": 0.9983,
+            "aupr_in": 0.9998,
+            "aupr_out": 0.9743,
+            "fpr_at_95_tpr": 0.0071,
+            "threshold_95tpr": 0.6576,
+            "threshold": 0.6109,
+            "detection_accuracy": 0.9868,
+            "balanced_accuracy": 0.9852,
+            "frr_id": 0.0128,
+            "far_ood": 0.0167
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4437
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4482
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4311
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5595
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4777
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4504
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5455
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 0.122,
+              "mean_score": 0.5322
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5004
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4721
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4661
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 0.0233,
+              "mean_score": 0.4807
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4589
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4751
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 0.0256,
+              "mean_score": 0.5301
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5012
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.2004
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -0.5263
+            }
+          },
+          "false_accepted_count": 7,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_056_deer.jpg",
+              "category": "natural_deer",
+              "score": 0.6212
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_144_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6624
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_169_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6143
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_216_ship.jpg",
+              "category": "natural_ship",
+              "score": 0.6733
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_261_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6619
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_300_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6378
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_314_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.618
+            }
+          ]
+        }
+      },
+      "hybrid_gate_test": {
+        "native_method": "mahalanobis",
+        "native_threshold": -17.3,
+        "suitability_threshold": 0.6109,
+        "frr_id": 0.04,
+        "far_ood": 0.0,
+        "balanced_accuracy": 0.98,
+        "detection_accuracy": 0.9638,
+        "false_accepted_count": 0,
+        "false_accepted_samples": []
+      }
+    },
+    "resnet18": {
+      "mahalanobis_normalize_features": true,
+      "mahalanobis_checkpoint": "C:/Users/DELL/OneDrive/Desktop/College/OJT/models/ood_mahalanobis_resnet18.pt",
+      "best_native_method_by_val_auroc": "mahalanobis",
+      "methods": {
+        "msp": {
+          "calibrated_threshold": 0.6,
+          "calibration_metrics": {
+            "auroc": 0.8685,
+            "aupr_in": 0.9811,
+            "aupr_out": 0.3734,
+            "fpr_at_95_tpr": 0.6286,
+            "threshold_95tpr": 0.663,
+            "threshold": 0.6,
+            "detection_accuracy": 0.902,
+            "balanced_accuracy": 0.6216,
+            "frr_id": 0.0331,
+            "far_ood": 0.7238
+          },
+          "validation_metrics": {
+            "auroc": 0.8775,
+            "aupr_in": 0.9845,
+            "aupr_out": 0.4042,
+            "fpr_at_95_tpr": 0.6667,
+            "threshold_95tpr": 0.6451,
+            "threshold": 0.6,
+            "detection_accuracy": 0.8953,
+            "balanced_accuracy": 0.6093,
+            "frr_id": 0.0385,
+            "far_ood": 0.7429
+          },
+          "test_metrics": {
+            "auroc": 0.8697,
+            "aupr_in": 0.9829,
+            "aupr_out": 0.3839,
+            "fpr_at_95_tpr": 0.6452,
+            "threshold_95tpr": 0.6793,
+            "threshold": 0.6,
+            "detection_accuracy": 0.9007,
+            "balanced_accuracy": 0.6165,
+            "frr_id": 0.0336,
+            "far_ood": 0.7333
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 0.75,
+              "mean_score": 0.7098
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 0.8276,
+              "mean_score": 0.8003
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.9503
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5122
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.8055
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.8993
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5861
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 0.7317,
+              "mean_score": 0.7636
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 0.6216,
+              "mean_score": 0.6521
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 0.6744,
+              "mean_score": 0.7223
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 0.8049,
+              "mean_score": 0.7857
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 0.7442,
+              "mean_score": 0.7844
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 0.8095,
+              "mean_score": 0.8166
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 0.7949,
+              "mean_score": 0.7607
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 0.7179,
+              "mean_score": 0.7382
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 0.6087,
+              "mean_score": 0.6779
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 0.8,
+              "mean_score": 0.8542
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 1.0,
+              "mean_score": 0.9272
+            }
+          },
+          "false_accepted_count": 308,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_001_truck.jpg",
+              "category": "natural_truck",
+              "score": 0.7632
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_002_cat.jpg",
+              "category": "natural_cat",
+              "score": 0.905
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_003_ship.jpg",
+              "category": "natural_ship",
+              "score": 0.9765
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_004_horse.jpg",
+              "category": "natural_horse",
+              "score": 0.9792
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_005_truck.jpg",
+              "category": "natural_truck",
+              "score": 0.7629
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_006_frog.jpg",
+              "category": "natural_frog",
+              "score": 0.9537
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_007_truck.jpg",
+              "category": "natural_truck",
+              "score": 0.7697
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_008_horse.jpg",
+              "category": "natural_horse",
+              "score": 0.8483
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_009_bird.jpg",
+              "category": "natural_bird",
+              "score": 0.7663
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_010_cat.jpg",
+              "category": "natural_cat",
+              "score": 0.6551
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_011_deer.jpg",
+              "category": "natural_deer",
+              "score": 0.9754
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_012_frog.jpg",
+              "category": "natural_frog",
+              "score": 0.7801
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_014_horse.jpg",
+              "category": "natural_horse",
+              "score": 0.9748
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_015_dog.jpg",
+              "category": "dog",
+              "score": 0.7661
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_016_dog.jpg",
+              "category": "dog",
+              "score": 0.7192
+            }
+          ]
+        },
+        "energy": {
+          "calibrated_threshold": 3.7428,
+          "calibration_metrics": {
+            "auroc": 0.9279,
+            "aupr_in": 0.9901,
+            "aupr_out": 0.6178,
+            "fpr_at_95_tpr": 0.3667,
+            "threshold_95tpr": 3.749,
+            "threshold": 3.7428,
+            "detection_accuracy": 0.9213,
+            "balanced_accuracy": 0.7922,
+            "frr_id": 0.0489,
+            "far_ood": 0.3667
+          },
+          "validation_metrics": {
+            "auroc": 0.9308,
+            "aupr_in": 0.9918,
+            "aupr_out": 0.6156,
+            "fpr_at_95_tpr": 0.3762,
+            "threshold_95tpr": 3.6288,
+            "threshold": 3.7428,
+            "detection_accuracy": 0.9154,
+            "balanced_accuracy": 0.7933,
+            "frr_id": 0.0563,
+            "far_ood": 0.3571
+          },
+          "test_metrics": {
+            "auroc": 0.9323,
+            "aupr_in": 0.9916,
+            "aupr_out": 0.6327,
+            "fpr_at_95_tpr": 0.3333,
+            "threshold_95tpr": 3.8158,
+            "threshold": 3.7428,
+            "detection_accuracy": 0.9251,
+            "balanced_accuracy": 0.8018,
+            "frr_id": 0.0464,
+            "far_ood": 0.35
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 2.5317
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 0.4828,
+              "mean_score": 3.8719
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 2.2894
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 2.7596
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 2.1018
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 3.7389
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 2.2566
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 0.3902,
+              "mean_score": 3.5943
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 0.1351,
+              "mean_score": 2.6479
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 0.3023,
+              "mean_score": 3.089
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 0.3171,
+              "mean_score": 3.1382
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 0.4884,
+              "mean_score": 3.7208
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 0.4762,
+              "mean_score": 3.8167
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 0.4359,
+              "mean_score": 3.727
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 0.359,
+              "mean_score": 3.5179
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 0.1957,
+              "mean_score": 2.8745
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 0.6,
+              "mean_score": 5.6499
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 0.6667,
+              "mean_score": 6.5083
+            }
+          },
+          "false_accepted_count": 147,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_002_cat.jpg",
+              "category": "natural_cat",
+              "score": 4.5786
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_004_horse.jpg",
+              "category": "natural_horse",
+              "score": 6.4681
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_011_deer.jpg",
+              "category": "natural_deer",
+              "score": 4.6608
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_012_frog.jpg",
+              "category": "natural_frog",
+              "score": 4.6563
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_014_horse.jpg",
+              "category": "natural_horse",
+              "score": 5.7489
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_017_truck.jpg",
+              "category": "natural_truck",
+              "score": 4.834
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_019_frog.jpg",
+              "category": "natural_frog",
+              "score": 4.1839
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_024_deer.jpg",
+              "category": "natural_deer",
+              "score": 5.1529
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_033_dog.jpg",
+              "category": "dog",
+              "score": 6.2108
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_036_cat.jpg",
+              "category": "natural_cat",
+              "score": 4.1474
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_040_automobile.jpg",
+              "category": "natural_automobile",
+              "score": 4.5606
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_042_automobile.jpg",
+              "category": "natural_automobile",
+              "score": 3.7746
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_043_frog.jpg",
+              "category": "natural_frog",
+              "score": 3.9262
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_044_cat.jpg",
+              "category": "natural_cat",
+              "score": 9.2921
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_047_dog.jpg",
+              "category": "dog",
+              "score": 5.2342
+            }
+          ]
+        },
+        "mahalanobis": {
+          "calibrated_threshold": -28.5212,
+          "calibration_metrics": {
+            "auroc": 0.9787,
+            "aupr_in": 0.9967,
+            "aupr_out": 0.8927,
+            "fpr_at_95_tpr": 0.0952,
+            "threshold_95tpr": -28.1643,
+            "threshold": -28.5212,
+            "detection_accuracy": 0.957,
+            "balanced_accuracy": 0.9315,
+            "frr_id": 0.037,
+            "far_ood": 0.1
+          },
+          "validation_metrics": {
+            "auroc": 0.9832,
+            "aupr_in": 0.9982,
+            "aupr_out": 0.8959,
+            "fpr_at_95_tpr": 0.1048,
+            "threshold_95tpr": -28.1048,
+            "threshold": -28.5212,
+            "detection_accuracy": 0.9535,
+            "balanced_accuracy": 0.9167,
+            "frr_id": 0.038,
+            "far_ood": 0.1286
+          },
+          "test_metrics": {
+            "auroc": 0.9831,
+            "aupr_in": 0.9977,
+            "aupr_out": 0.9079,
+            "fpr_at_95_tpr": 0.0833,
+            "threshold_95tpr": -27.9696,
+            "threshold": -28.5212,
+            "detection_accuracy": 0.9597,
+            "balanced_accuracy": 0.9138,
+            "frr_id": 0.0296,
+            "far_ood": 0.1429
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -33.3215
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 0.0345,
+              "mean_score": -31.624
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -28.6738
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -32.4916
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -33.7089
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -32.2608
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -33.614
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 0.1707,
+              "mean_score": -31.0939
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -33.1298
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 0.2791,
+              "mean_score": -29.7636
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 0.0976,
+              "mean_score": -30.6506
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 0.2558,
+              "mean_score": -29.5923
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 0.2857,
+              "mean_score": -30.2097
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 0.0256,
+              "mean_score": -31.6775
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 0.1538,
+              "mean_score": -30.2874
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -32.8259
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 0.8,
+              "mean_score": -26.9076
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 0.6667,
+              "mean_score": -24.4744
+            }
+          },
+          "false_accepted_count": 60,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_009_bird.jpg",
+              "category": "natural_bird",
+              "score": -28.2857
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_025_frog.jpg",
+              "category": "natural_frog",
+              "score": -28.4491
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_056_deer.jpg",
+              "category": "natural_deer",
+              "score": -27.1423
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_058_frog.jpg",
+              "category": "natural_frog",
+              "score": -28.3781
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_060_frog.jpg",
+              "category": "natural_frog",
+              "score": -28.1197
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_062_airplane.jpg",
+              "category": "natural_airplane",
+              "score": -28.2343
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_064_frog.jpg",
+              "category": "natural_frog",
+              "score": -27.8416
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_067_deer.jpg",
+              "category": "natural_deer",
+              "score": -27.2147
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_075_airplane.jpg",
+              "category": "natural_airplane",
+              "score": -27.4428
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_084_deer.jpg",
+              "category": "natural_deer",
+              "score": -28.328
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_086_ship.jpg",
+              "category": "natural_ship",
+              "score": -27.7549
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_095_cat.jpg",
+              "category": "natural_cat",
+              "score": -28.1622
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_104_ship.jpg",
+              "category": "natural_ship",
+              "score": -27.6208
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_106_airplane.jpg",
+              "category": "natural_airplane",
+              "score": -28.5033
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_107_bird.jpg",
+              "category": "natural_bird",
+              "score": -28.0581
+            }
+          ]
+        },
+        "suitability_prototype": {
+          "calibrated_threshold": 0.6109,
+          "calibration_metrics": {
+            "auroc": 0.9989,
+            "aupr_in": 0.9999,
+            "aupr_out": 0.9899,
+            "fpr_at_95_tpr": 0.0,
+            "threshold_95tpr": 0.6556,
+            "threshold": 0.6109,
+            "detection_accuracy": 0.9875,
+            "balanced_accuracy": 0.991,
+            "frr_id": 0.0133,
+            "far_ood": 0.0048
+          },
+          "validation_metrics": {
+            "auroc": 0.998,
+            "aupr_in": 0.9998,
+            "aupr_out": 0.9852,
+            "fpr_at_95_tpr": 0.0095,
+            "threshold_95tpr": 0.655,
+            "threshold": 0.6109,
+            "detection_accuracy": 0.9852,
+            "balanced_accuracy": 0.9854,
+            "frr_id": 0.0148,
+            "far_ood": 0.0143
+          },
+          "test_metrics": {
+            "auroc": 0.9983,
+            "aupr_in": 0.9998,
+            "aupr_out": 0.9743,
+            "fpr_at_95_tpr": 0.0071,
+            "threshold_95tpr": 0.6576,
+            "threshold": 0.6109,
+            "detection_accuracy": 0.9868,
+            "balanced_accuracy": 0.9852,
+            "frr_id": 0.0128,
+            "far_ood": 0.0167
+          },
+          "per_category_test_far": {
+            "document": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4437
+            },
+            "dog": {
+              "count": 29,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4482
+            },
+            "dog_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4311
+            },
+            "food_photo": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5595
+            },
+            "geometric": {
+              "count": 4,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4777
+            },
+            "human_portrait": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4504
+            },
+            "indoor_room": {
+              "count": 1,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5455
+            },
+            "natural_airplane": {
+              "count": 41,
+              "false_acceptance_rate": 0.122,
+              "mean_score": 0.5322
+            },
+            "natural_automobile": {
+              "count": 37,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5004
+            },
+            "natural_bird": {
+              "count": 43,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4721
+            },
+            "natural_cat": {
+              "count": 41,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4661
+            },
+            "natural_deer": {
+              "count": 43,
+              "false_acceptance_rate": 0.0233,
+              "mean_score": 0.4807
+            },
+            "natural_frog": {
+              "count": 42,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4589
+            },
+            "natural_horse": {
+              "count": 39,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.4751
+            },
+            "natural_ship": {
+              "count": 39,
+              "false_acceptance_rate": 0.0256,
+              "mean_score": 0.5301
+            },
+            "natural_truck": {
+              "count": 46,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.5012
+            },
+            "noise": {
+              "count": 5,
+              "false_acceptance_rate": 0.0,
+              "mean_score": 0.2004
+            },
+            "solid_gradient": {
+              "count": 3,
+              "false_acceptance_rate": 0.0,
+              "mean_score": -0.5263
+            }
+          },
+          "false_accepted_count": 7,
+          "false_accepted_samples": [
+            {
+              "path": "data\\ood_generated\\test\\cifar_056_deer.jpg",
+              "category": "natural_deer",
+              "score": 0.6212
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_144_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6624
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_169_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6143
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_216_ship.jpg",
+              "category": "natural_ship",
+              "score": 0.6733
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_261_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6619
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_300_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.6378
+            },
+            {
+              "path": "data\\ood_generated\\test\\cifar_314_airplane.jpg",
+              "category": "natural_airplane",
+              "score": 0.618
+            }
+          ]
+        }
+      },
+      "hybrid_gate_test": {
+        "native_method": "mahalanobis",
+        "native_threshold": -28.5212,
+        "suitability_threshold": 0.6109,
+        "frr_id": 0.042,
+        "far_ood": 0.0119,
+        "balanced_accuracy": 0.973,
+        "detection_accuracy": 0.9609,
+        "false_accepted_count": 5,
+        "false_accepted_samples": [
+          {
+            "path": "data\\ood_generated\\test\\cifar_056_deer.jpg",
+            "category": "natural_deer",
+            "native_score": -27.1423,
+            "suitability_score": 0.6212
+          },
+          {
+            "path": "data\\ood_generated\\test\\cifar_144_airplane.jpg",
+            "category": "natural_airplane",
+            "native_score": -27.3098,
+            "suitability_score": 0.6624
+          },
+          {
+            "path": "data\\ood_generated\\test\\cifar_216_ship.jpg",
+            "category": "natural_ship",
+            "native_score": -28.001,
+            "suitability_score": 0.6733
+          },
+          {
+            "path": "data\\ood_generated\\test\\cifar_261_airplane.jpg",
+            "category": "natural_airplane",
+            "native_score": -26.382,
+            "suitability_score": 0.6619
+          },
+          {
+            "path": "data\\ood_generated\\test\\cifar_314_airplane.jpg",
+            "category": "natural_airplane",
+            "native_score": -28.3527,
+            "suitability_score": 0.618
+          }
+        ]
+      }
+    }
+  }
+}

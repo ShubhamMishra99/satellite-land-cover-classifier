@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "notes": "Checksums for trained model checkpoints and OOD artifacts. Large .pt binaries are excluded from Git history.",
+  "files": {
+    "custom_cnn_best.pt": {
+      "size_bytes": 1159900,
+      "sha256": "7bf5d7f6bbe4b8447a9922a213a5c843ff3406a9282d216996a2af8e5c924b06",
+      "required": true
+    },
+    "ood_mahalanobis_custom_cnn.pt": {
+      "size_bytes": 143549,
+      "sha256": "4bb402a225f73b0762f3fdcab8724200cc8a15c356c4b723b2569fc80db0195e",
+      "required": false
+    },
+    "ood_mahalanobis_resnet18.pt": {
+      "size_bytes": 2140333,
+      "sha256": "d279e6eb0c887c2665190b653e5077db8a35b25d4481c6ca0a26e5e08f1fe89b",
+      "required": false
+    },
+    "resnet18_best.pt": {
+      "size_bytes": 128827147,
+      "sha256": "4cc224896e8e1a6893fd36e468bf445f3b4194ce4cafb8eabf8905cb7b66e638",
+      "required": true
+    },
+    "suitability_prototypes.pt": {
+      "size_bytes": 84445,
+      "sha256": "ab6e44a89b7c02addb01bc1049b605365d17c24be635d28ed4fcdad2b4bfd9ad",
+      "required": false
+    }
+  }
+}

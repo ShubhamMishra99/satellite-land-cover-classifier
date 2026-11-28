@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: satellite-land-use-classifier
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "10"
+      - key: AUTO_DOWNLOAD_MODELS
+        value: "true"
+      - key: HF_MODEL_REPO_ID
+        sync: false
+      - key: RESNET18_CHECKPOINT_URL
+        sync: false
+      - key: CUSTOM_CNN_CHECKPOINT_URL
+        sync: false
+      - key: SUITABILITY_PROTOTYPES_URL
+        sync: false
+      - key: OOD_MAHALANOBIS_RESNET18_URL
+        sync: false
+      - key: OOD_MAHALANOBIS_CUSTOM_CNN_URL
+        sync: false

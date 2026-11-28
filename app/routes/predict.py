@@ -6,8 +6,9 @@ from typing import List, Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from app.schemas.predict import PredictionResponse, SampleImageItem, Top3Item
+from app.schemas.predict import ExplainResponse, PredictionResponse, SampleImageItem, Top3Item
 from app.services.model_service import ModelService
+from src.constants import EUROSAT_CLASSES
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +17,39 @@ router = APIRouter(tags=["Classification"])
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/bmp", "image/tiff", "application/octet-stream"}
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+
+async def _validate_upload_and_model(file: UploadFile, model: str) -> tuple[bytes, str]:
+    """Validate uploaded image file size/extension and normalize model identifier."""
+    file_ext = Path(file.filename or "").suffix.lower()
+    if file_ext and file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file extension '{file_ext}'. Allowed formats: {sorted(ALLOWED_EXTENSIONS)}",
+        )
+
+    try:
+        contents = await file.read()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Failed to read file contents: {exc}")
+
+    if len(contents) == 0:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty (0 bytes).")
+
+    if len(contents) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE // (1024 * 1024)} MB.",
+        )
+
+    norm_model = model.lower().strip()
+    if norm_model not in ("resnet18", "custom_cnn", "resnet_18", "cnn"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid model selection '{model}'. Choose 'resnet18' or 'custom_cnn'.",
+        )
+
+    return contents, norm_model
 
 
 @router.post("/predict", response_model=PredictionResponse)
@@ -32,36 +66,7 @@ async def predict_satellite_image(
     Processes real uploaded image using trained PyTorch checkpoints with deterministic
     preprocessing, Softmax probability ranking, and configurable uncertainty detection.
     """
-    # Validate extension
-    file_ext = Path(file.filename or "").suffix.lower()
-    if file_ext and file_ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file extension '{file_ext}'. Allowed formats: {sorted(ALLOWED_EXTENSIONS)}",
-        )
-
-    # Read bytes safely
-    try:
-        contents = await file.read()
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Failed to read file contents: {exc}")
-
-    if len(contents) == 0:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty (0 bytes).")
-
-    if len(contents) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=400,
-            detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE // (1024 * 1024)} MB.",
-        )
-
-    # Validate model selection
-    norm_model = model.lower().strip()
-    if norm_model not in ("resnet18", "custom_cnn", "resnet_18", "cnn"):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid model selection '{model}'. Choose 'resnet18' or 'custom_cnn'.",
-        )
+    contents, norm_model = await _validate_upload_and_model(file, model)
 
     # Validate confidence threshold if provided
     if confidence_threshold is not None:
@@ -99,7 +104,11 @@ async def predict_satellite_image(
     return PredictionResponse(
         status=result["status"],
         is_confident=result["is_confident"],
+        is_supported=result.get("is_supported", True),
         is_suitable=result.get("is_suitable", True),
+        ood_score=result.get("ood_score", result["confidence"]),
+        ood_threshold=result.get("ood_threshold"),
+        detection_method=result.get("detection_method", "msp"),
         threshold_used=result["threshold_used"],
         uncertainty_reason=result["uncertainty_reason"],
         predicted_class=result["predicted_class"],
@@ -117,6 +126,62 @@ async def predict_satellite_image(
         suitability_distance=result.get("suitability_distance"),
         suitability_threshold=result.get("suitability_threshold"),
     )
+
+
+@router.post("/explain", response_model=ExplainResponse)
+async def explain_satellite_image(
+    file: UploadFile = File(..., description="Satellite tile image file (.jpg, .jpeg, .png)"),
+    model: str = Form("resnet18", description="Target model: 'resnet18' or 'custom_cnn'"),
+    target_class: Optional[str] = Form(
+        None,
+        description="Optional target EuroSAT class name or index (0-9). Defaults to predicted class.",
+    ),
+    alpha: float = Form(0.45, description="Overlay blending weight in range [0.1, 0.9]"),
+) -> ExplainResponse:
+    """Generate a Grad-CAM visual explanation heatmap and overlay for an image."""
+    contents, norm_model = await _validate_upload_and_model(file, model)
+
+    if not (0.1 <= alpha <= 0.9):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid alpha '{alpha}'. Must be between 0.1 and 0.9.",
+        )
+
+    if target_class is not None and target_class.strip() == "":
+        target_class = None
+
+    if target_class is not None:
+        cleaned = target_class.strip()
+        if cleaned.isdigit():
+            idx = int(cleaned)
+            if not (0 <= idx < len(EUROSAT_CLASSES)):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid target_class index '{target_class}'. Must be between 0 and {len(EUROSAT_CLASSES) - 1}.",
+                )
+        elif cleaned not in EUROSAT_CLASSES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid target_class '{target_class}'. Choose one of: {list(EUROSAT_CLASSES)}",
+            )
+
+    service = ModelService.get_instance()
+    try:
+        result = service.explain(
+            contents,
+            model_name=norm_model,
+            target_class=target_class,
+            alpha=alpha,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=f"Model unavailable: {exc}")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Explanation request invalid: {exc}")
+    except Exception as exc:
+        logger.exception("Grad-CAM explanation failed")
+        raise HTTPException(status_code=500, detail=f"Internal explanation failure: {exc}")
+
+    return ExplainResponse(**result)
 
 
 @router.get("/samples", response_model=List[SampleImageItem])

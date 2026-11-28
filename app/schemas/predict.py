@@ -20,11 +20,15 @@ class Top3Item(BaseModel):
 class PredictionResponse(BaseModel):
     """Complete prediction output schema."""
 
-    status: str = Field("accepted", description="Prediction status: 'accepted', 'unsupported', or 'potentially_unsupported'")
-    is_confident: bool = Field(True, description="True if confidence is at or above uncertainty threshold")
-    is_suitable: bool = Field(True, description="True if image passed image suitability / OOD detection stage")
+    status: str = Field("accepted", description="Prediction status: 'accepted', 'uncertain', or 'potentially_unsupported'")
+    is_confident: bool = Field(True, description="True if confidence is at or above uncertainty threshold and input is supported")
+    is_supported: bool = Field(True, description="True if OOD detector classifies image as belonging to supported satellite domain")
+    is_suitable: bool = Field(True, description="Alias for is_supported (backward compatibility)")
+    ood_score: float = Field(0.0, description="Model-derived OOD detection score (higher = more in-distribution)")
+    ood_threshold: Optional[float] = Field(None, description="Calibrated OOD detection score threshold used")
+    detection_method: str = Field("hybrid_mahalanobis_suitability", description="OOD detection method used")
     threshold_used: float = Field(..., description="Operating confidence threshold applied")
-    uncertainty_reason: Optional[str] = Field(None, description="Explanation when prediction is uncertain or unsupported")
+    uncertainty_reason: Optional[str] = Field(None, description="Explanation when prediction is uncertain or potentially unsupported")
     predicted_class: str = Field(..., description="Canonical EuroSAT predicted class name")
     predicted_index: int = Field(..., description="Class integer index (0-9)")
     confidence: float = Field(..., description="Confidence score in range [0, 1]")
@@ -45,6 +49,37 @@ class PredictionResponse(BaseModel):
         "Confidence represents the model's predicted probability and does not guarantee that the classification is correct. Low-confidence predictions are flagged as potentially unsupported.",
         description="Scientific interpretation disclaimer",
     )
+
+    model_config = {
+        "protected_namespaces": (),
+    }
+
+
+class ExplainResponse(BaseModel):
+    """Grad-CAM visual explanation response schema."""
+
+    predicted_class: str = Field(..., description="Top predicted EuroSAT class")
+    predicted_index: int = Field(..., description="Predicted class index (0-9)")
+    confidence: float = Field(..., description="Predicted class Softmax probability in [0, 1]")
+    confidence_percentage: str = Field(..., description="Formatted confidence percentage")
+    target_class: str = Field(..., description="Class explained by Grad-CAM")
+    target_index: int = Field(..., description="Target class index (0-9)")
+    is_predicted_class: bool = Field(..., description="True if target_class equals predicted_class")
+    target_layer: str = Field(..., description="Convolutional layer used for Grad-CAM")
+    model_name: str = Field(..., description="Model identifier ('resnet18' or 'custom_cnn')")
+    model_display_name: str = Field(..., description="Human-readable model name")
+    original_size: Tuple[int, int] = Field(..., description="Original image dimensions (width, height)")
+    original_image_base64: str = Field(..., description="PNG base64 data URI of original RGB image")
+    heatmap_base64: str = Field(..., description="PNG base64 data URI of colorized Grad-CAM heatmap")
+    overlay_base64: str = Field(..., description="PNG base64 data URI of heatmap overlaid on original image")
+    heatmap_stats: Dict[str, Any] = Field(..., description="Heatmap activation summary statistics")
+    explanation_time_ms: float = Field(..., description="Grad-CAM generation time in milliseconds")
+    class_color: str = Field(..., description="Hex color assigned to target class")
+    disclaimer: str = Field(..., description="Grad-CAM interpretation and limitations notice")
+
+    model_config = {
+        "protected_namespaces": (),
+    }
 
 
 

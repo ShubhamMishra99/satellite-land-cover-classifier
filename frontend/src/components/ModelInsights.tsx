@@ -1,28 +1,80 @@
-import React, { useState } from 'react';
-import { ArrowRight, Cpu, Layers, GitBranch, BarChart3, ShieldCheck, Zap } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Cpu, Layers, GitBranch, BarChart3 } from 'lucide-react';
+
+interface BenchmarkRow {
+  metric: string;
+  cnn: string;
+  resnet: string;
+  delta: string;
+  top: string;
+}
+
+const DEFAULT_BENCHMARK_DATA: BenchmarkRow[] = [
+  { metric: 'Test Accuracy', cnn: '75.31%', resnet: '94.99%', delta: '+19.68%', top: 'ResNet-18' },
+  { metric: 'Macro F1-Score (Primary)', cnn: '0.7406', resnet: '0.9477', delta: '+0.2071', top: 'ResNet-18' },
+  { metric: 'Macro Precision', cnn: '0.7481', resnet: '0.9484', delta: '+0.2003', top: 'ResNet-18' },
+  { metric: 'Macro Recall', cnn: '0.7485', resnet: '0.9472', delta: '+0.1987', top: 'ResNet-18' },
+  { metric: 'Weighted F1-Score', cnn: '0.7503', resnet: '0.9497', delta: '+0.1994', top: 'ResNet-18' },
+  { metric: 'Total Parameters', cnn: '94,762', resnet: '11,181,642', delta: '+11.08M', top: 'Custom CNN (118x lighter)' },
+  { metric: 'Inference Latency (Full 4,050)', cnn: '6.71 s', resnet: '10.35 s', delta: '+3.63 s', top: 'Custom CNN' },
+  { metric: 'Average Latency per Image', cnn: '1.66 ms', resnet: '2.56 ms', delta: '+0.90 ms', top: 'Custom CNN' },
+  { metric: 'Total Test Misclassifications', cnn: '1,000 / 4,050', resnet: '203 / 4,050', delta: '-797 (-79.7%)', top: 'ResNet-18' },
+];
 
 export const ModelInsights: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'workflow' | 'benchmark' | 'architectures'>('benchmark');
+  const [benchmarkData, setBenchmarkData] = useState<BenchmarkRow[]>(DEFAULT_BENCHMARK_DATA);
+
+  useEffect(() => {
+    fetch('/model-metrics')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const table = payload?.comparison?.comparison_table;
+        if (!Array.isArray(table) || table.length === 0) return;
+        const pctMetrics = new Set(['Accuracy']);
+        const mapped: BenchmarkRow[] = table.map((row: any) => {
+          const isPct = pctMetrics.has(row.metric);
+          const v1 = row.custom_cnn;
+          const v2 = row.resnet18;
+          const d = row['delta (m2 - m1)'];
+          const fmt = (v: any) =>
+            typeof v === 'number'
+              ? isPct
+                ? `${(v * 100).toFixed(2)}%`
+                : Number.isInteger(v)
+                  ? v.toLocaleString()
+                  : v.toFixed(4)
+              : String(v);
+          const fmtDelta =
+            typeof d === 'number'
+              ? isPct
+                ? `${d >= 0 ? '+' : ''}${(d * 100).toFixed(2)}%`
+                : Number.isInteger(d)
+                  ? `${d >= 0 ? '+' : ''}${d.toLocaleString()}`
+                  : `${d >= 0 ? '+' : ''}${d.toFixed(4)}`
+              : String(d);
+          return {
+            metric: row.metric,
+            cnn: fmt(v1),
+            resnet: fmt(v2),
+            delta: fmtDelta,
+            top: String(row.winner || ''),
+          };
+        });
+        setBenchmarkData(mapped);
+      })
+      .catch(() => {
+        // Fallback to verified static benchmark data when backend offline
+      });
+  }, []);
 
   const pipelineSteps = [
     { title: 'Satellite Image', subtitle: '64×64 Sentinel-2 Tile', desc: 'RGB 3-channel optical surface reflectance' },
+    { title: 'OOD & Sanity Guard', subtitle: 'Multi-Stage Reliability', desc: 'Structural sanity + calibrated OOD detection (MSP / Energy / Mahalanobis)' },
     { title: 'Preprocessing', subtitle: 'Deterministic Pipeline', desc: 'Resize(64,64) → ToTensor() → EuroSAT Normalization' },
-    { title: 'Deep Feature Extractor', subtitle: 'CNN / ResNet-18', desc: 'Convolutional hierarchy & residual bottleneck representations' },
-    { title: 'Classification Head', subtitle: 'Dense Linear Layer', desc: 'Linear projection to 10 unnormalized class logits' },
-    { title: 'Softmax Activation', subtitle: 'Probability Distribution', desc: 'Softmax normalization guaranteeing sum = 1.0' },
-    { title: 'Prediction Output', subtitle: 'Top Class & Confidence', desc: 'Final land-use category with Top-3 probability ranking' },
-  ];
-
-  const benchmarkData = [
-    { metric: 'Test Accuracy', cnn: '75.31%', resnet: '94.99%', delta: '+19.68%', top: 'ResNet-18' },
-    { metric: 'Macro F1-Score (Primary)', cnn: '0.7406', resnet: '0.9477', delta: '+0.2071', top: 'ResNet-18' },
-    { metric: 'Macro Precision', cnn: '0.7481', resnet: '0.9484', delta: '+0.2003', top: 'ResNet-18' },
-    { metric: 'Macro Recall', cnn: '0.7485', resnet: '0.9472', delta: '+0.1987', top: 'ResNet-18' },
-    { metric: 'Weighted F1-Score', cnn: '0.7503', resnet: '0.9497', delta: '+0.1994', top: 'ResNet-18' },
-    { metric: 'Total Parameters', cnn: '94,762', resnet: '11,181,642', delta: '+11.08M', top: 'Custom CNN (118x lighter)' },
-    { metric: 'Inference Latency (Full 4,050)', cnn: '6.71 s', resnet: '10.35 s', delta: '+3.63 s', top: 'Custom CNN' },
-    { metric: 'Average Latency per Image', cnn: '1.66 ms', resnet: '2.56 ms', delta: '+0.90 ms', top: 'Custom CNN' },
-    { metric: 'Total Test Misclassifications', cnn: '1,000 / 4,050', resnet: '203 / 4,050', delta: '-797 (-79.7%)', top: 'ResNet-18' },
+    { title: 'Deep Feature Extractor', subtitle: 'CNN / ResNet-18', desc: 'Convolutional hierarchy & residual representations' },
+    { title: 'Grad-CAM Attribution', subtitle: 'Spatial Explainability', desc: 'Class-discriminative activation maps overlaid on input tile' },
+    { title: 'Prediction Output', subtitle: 'Status & Probabilities', desc: 'Accepted, Uncertain, or Potentially Unsupported with Top-3 ranking' },
   ];
 
   return (

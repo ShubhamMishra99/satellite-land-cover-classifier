@@ -1,0 +1,41 @@
+# Production Backend Dockerfile (FastAPI + PyTorch CPU Inference + Grad-CAM + OOD)
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PORT=8000 \
+    HOST=0.0.0.0
+
+WORKDIR /app
+
+# Install minimal OS libraries required by OpenCV headless & Pillow
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libglib2.0-0 \
+    libgomp1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install production Python dependencies (CPU-only PyTorch wheels)
+COPY requirements-prod.txt ./requirements-prod.txt
+RUN pip install --upgrade pip && pip install -r requirements-prod.txt
+
+# Copy only required backend, ML source, configs, scripts, reports, and sample fixtures
+COPY app ./app
+COPY src ./src
+COPY configs ./configs
+COPY scripts/download_models.py ./scripts/download_models.py
+COPY reports/evaluation ./reports/evaluation
+COPY reports/final ./reports/final
+COPY models/.gitkeep ./models/.gitkeep
+COPY models/checksums.json ./models/checksums.json
+COPY models/custom_cnn_history.json ./models/custom_cnn_history.json
+COPY models/resnet18_history.json ./models/resnet18_history.json
+COPY models/sample_prediction.json ./models/sample_prediction.json
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD curl -f http://127.0.0.1:${PORT}/health || exit 1
+
+CMD ["sh", "-c", "if [ \"$AUTO_DOWNLOAD_MODELS\" = \"true\" ]; then python scripts/download_models.py --allow-missing; fi && exec uvicorn app.main:app --host ${HOST} --port ${PORT}"]

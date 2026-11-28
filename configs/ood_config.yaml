@@ -1,0 +1,51 @@
+calibration_strategy: 'Strict zero-leakage OOD partitioning: EuroSAT train (18,900)
+  used exclusively for fitting Mahalanobis statistics & suitability prototypes; EuroSAT
+  val (4,050) stratified 50/50 into calibration (2,025) and validation (2,025); EuroSAT
+  test (4,050) kept untouched for final evaluation. OOD images use strictly disjoint
+  CIFAR-10 test indices + distinct synthetic documents/geometric/noise/solid images
+  + repo fixtures reserved for final test only.'
+suitability_prefilter:
+  enabled: true
+  distance_threshold: 0.3891
+  score_threshold: 0.6109
+  val_metrics:
+    auroc: 0.998
+    aupr_in: 0.9998
+    aupr_out: 0.9852
+    fpr_at_95_tpr: 0.0095
+    threshold_95tpr: 0.655
+    threshold: 0.6109
+    detection_accuracy: 0.9852
+    balanced_accuracy: 0.9854
+    frr_id: 0.0148
+    far_ood: 0.0143
+  test_metrics:
+    auroc: 0.9983
+    aupr_in: 0.9998
+    aupr_out: 0.9743
+    fpr_at_95_tpr: 0.0071
+    threshold_95tpr: 0.6576
+    threshold: 0.6109
+    detection_accuracy: 0.9868
+    balanced_accuracy: 0.9852
+    frr_id: 0.0128
+    far_ood: 0.0167
+models:
+  custom_cnn:
+    confidence_threshold: 0.4
+    primary_native_method: mahalanobis
+    native_thresholds:
+      msp: 0.4
+      energy: 2.5079
+      mahalanobis: -17.3
+    mahalanobis_checkpoint: models/ood_mahalanobis_custom_cnn.pt
+    mahalanobis_normalize_features: false
+  resnet18:
+    confidence_threshold: 0.6
+    primary_native_method: mahalanobis
+    native_thresholds:
+      msp: 0.6
+      energy: 3.7428
+      mahalanobis: -28.5212
+    mahalanobis_checkpoint: models/ood_mahalanobis_resnet18.pt
+    mahalanobis_normalize_features: true

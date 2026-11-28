@@ -7,30 +7,82 @@ on:
     branches: [ main, master ]
 
 jobs:
-  test:
+  backend-test:
+    name: Backend Lint & Pytest (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ["3.10", "3.11"]
 
     steps:
-    - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-        cache: 'pip'
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Install Python dependencies (CPU PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
-    - name: Validate environment and structure
-      run: |
-        python scripts/check_env.py
+      - name: Validate environment and config structure
+        run: |
+          python scripts/check_env.py
 
-    - name: Run unit & API test suites
-      run: |
-        pytest tests/ -v
+      - name: Syntax & static sanity check
+        run: |
+          python -m compileall -q app src scripts tests
+
+      - name: Run unit, API, and integration tests
+        run: |
+          pytest tests/ -v
+
+  frontend-test-build:
+    name: Frontend Typecheck, Tests & Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run TypeScript type check
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Run frontend unit tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Build frontend production bundle
+        working-directory: frontend
+        run: npm run build
+
+  docker-build:
+    name: Validate Docker Builds
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-test-build]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build unified production Docker image
+        run: docker build -t satellite-classifier:ci .
+
+      - name: Build backend & frontend Compose images
+        run: docker compose build

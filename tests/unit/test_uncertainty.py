@@ -13,6 +13,7 @@ from src.constants import (
     DEFAULT_CONFIDENCE_THRESHOLD,
     EUROSAT_CLASSES,
     MODEL_CONFIDENCE_THRESHOLDS,
+    MODELS_DIR,
     RAW_DATA_DIR,
 )
 from src.inference.predictor import (
@@ -64,7 +65,7 @@ def test_deterministic_synthetic_logits_accepted():
 
 
 def test_deterministic_synthetic_logits_uncertain():
-    """Verify predict_single_tensor marks low-confidence predictions as potentially_unsupported."""
+    """Verify predict_single_tensor marks low-confidence predictions as uncertain."""
     # Create near-uniform logits where max prob is ~0.15 (below 0.60)
     logits = torch.tensor([1.1, 1.0, 0.9, 1.0, 1.0, 0.9, 1.0, 1.0, 0.9, 1.0])
     model = MockLogitsModel(logits)
@@ -72,7 +73,7 @@ def test_deterministic_synthetic_logits_uncertain():
 
     results = predict_single_tensor(tensor, model=model, confidence_threshold=0.60)
 
-    assert results["status"] == "potentially_unsupported"
+    assert results["status"] == "uncertain"
     assert results["is_confident"] is False
     assert results["threshold_used"] == 0.60
     assert results["uncertainty_reason"] is not None
@@ -101,10 +102,10 @@ def test_threshold_exact_boundary_behavior():
     assert res_at_boundary["is_confident"] is True
     assert res_at_boundary["status"] == "accepted"
 
-    # When threshold is slightly above top_p: rejected
+    # When threshold is slightly above top_p: uncertain
     res_above = predict_single_tensor(tensor, model=model, confidence_threshold=top_p + 0.001)
     assert res_above["is_confident"] is False
-    assert res_above["status"] == "potentially_unsupported"
+    assert res_above["status"] == "uncertain"
 
 
 def test_threshold_edge_values():
@@ -121,7 +122,7 @@ def test_threshold_edge_values():
     # Threshold 1.0 requires 100% confidence
     res_one = predict_single_tensor(tensor, model=model, confidence_threshold=1.0)
     if res_one["confidence"] < 1.0:
-        assert res_one["status"] == "potentially_unsupported"
+        assert res_one["status"] == "uncertain"
         assert res_one["is_confident"] is False
 
 
@@ -171,8 +172,8 @@ def test_valid_eurosat_sample_accepted(client: TestClient):
 def test_ood_fixtures_behavior(client: TestClient):
     """Evaluate real non-satellite photos against suitability and uncertainty detection."""
     ood_dir = Path("tests/fixtures/ood")
-    if not ood_dir.exists():
-        pytest.skip("OOD test fixtures directory not found.")
+    if not ood_dir.exists() or not (MODELS_DIR / "suitability_prototypes.pt").exists():
+        pytest.skip("OOD test fixtures or suitability prototypes not found.")
 
     food_path = ood_dir / "food_pasta_plate.jpg"
     if food_path.exists():
@@ -186,9 +187,10 @@ def test_ood_fixtures_behavior(client: TestClient):
         )
         assert response.status_code == 200
         res = response.json()
-        assert res["status"] in ("unsupported", "potentially_unsupported")
+        assert res["status"] in ("uncertain", "potentially_unsupported")
         assert res["is_confident"] is False
-        assert "This image does not appear suitable" in res["uncertainty_reason"] or "uncertainty threshold" in res["uncertainty_reason"]
+        assert res["is_supported"] is False
+        assert "not belong to the supported satellite" in res["uncertainty_reason"].lower() or "threshold" in res["uncertainty_reason"].lower()
 
     indoor_path = ood_dir / "indoor_living_room.jpg"
     if indoor_path.exists():
@@ -202,21 +204,21 @@ def test_ood_fixtures_behavior(client: TestClient):
         )
         assert response.status_code == 200
         res = response.json()
-        assert res["status"] in ("unsupported", "potentially_unsupported")
+        assert res["status"] in ("uncertain", "potentially_unsupported")
         assert res["is_confident"] is False
 
 
 def test_dog_image_rejected_on_custom_cnn(client: TestClient):
     """Regression test: Verify ordinary dog photograph is rejected on Custom CNN."""
     dog_path = Path("tests/fixtures/ood/dog_golden_retriever.jpg")
-    if not dog_path.exists():
-        pytest.skip("Dog fixture not found.")
+    if not dog_path.exists() or not (MODELS_DIR / "suitability_prototypes.pt").exists():
+        pytest.skip("Dog fixture or suitability prototypes not found.")
 
     with open(dog_path, "rb") as f:
         img_bytes = f.read()
 
     # Even though Custom CNN without suitability filter assigns >67% confidence,
-    # the pre-classifier suitability stage must intercept and flag it as unsupported.
+    # the OOD detector must intercept and flag it as potentially_unsupported.
     response = client.post(
         "/predict",
         files={"file": ("dog.jpg", img_bytes, "image/jpeg")},
@@ -224,18 +226,18 @@ def test_dog_image_rejected_on_custom_cnn(client: TestClient):
     )
     assert response.status_code == 200
     res = response.json()
-    assert res["status"] == "unsupported"
+    assert res["status"] == "potentially_unsupported"
     assert res["is_confident"] is False
+    assert res["is_supported"] is False
     assert res["is_suitable"] is False
-    assert "This image does not appear suitable for satellite land-use classification" in res["uncertainty_reason"]
-    assert "Please upload a satellite image containing one of the supported EuroSAT land-use classes" in res["uncertainty_reason"]
+    assert "not belong to the supported satellite" in res["uncertainty_reason"].lower()
 
 
 def test_dog_image_rejected_on_resnet18(client: TestClient):
     """Regression test: Verify ordinary dog photograph is rejected on ResNet-18."""
     dog_path = Path("tests/fixtures/ood/dog_golden_retriever.jpg")
-    if not dog_path.exists():
-        pytest.skip("Dog fixture not found.")
+    if not dog_path.exists() or not (MODELS_DIR / "suitability_prototypes.pt").exists():
+        pytest.skip("Dog fixture or suitability prototypes not found.")
 
     with open(dog_path, "rb") as f:
         img_bytes = f.read()
@@ -247,8 +249,9 @@ def test_dog_image_rejected_on_resnet18(client: TestClient):
     )
     assert response.status_code == 200
     res = response.json()
-    assert res["status"] == "unsupported"
+    assert res["status"] == "potentially_unsupported"
     assert res["is_confident"] is False
+    assert res["is_supported"] is False
     assert res["is_suitable"] is False
 
 
@@ -258,8 +261,8 @@ def test_suitability_detector_direct_evaluation():
     detector = ImageSuitabilityDetector.get_instance()
 
     ood_dir = Path("tests/fixtures/ood")
-    if not ood_dir.exists():
-        pytest.skip("OOD test fixtures directory not found.")
+    if not ood_dir.exists() or not (MODELS_DIR / "suitability_prototypes.pt").exists():
+        pytest.skip("OOD test fixtures or suitability prototypes not found.")
 
     # 1. Dog photograph must fail domain distance
     dog_res = detector.evaluate(ood_dir / "dog_golden_retriever.jpg")

@@ -1,7 +1,8 @@
 """FastAPI Application Factory for Satellite Land-Use Classifier."""
 
+from contextlib import asynccontextmanager
 import logging
-from pathlib import Path
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -11,7 +12,32 @@ from app.routes.predict import router as predict_router
 from app.services.model_service import ModelService
 from src.constants import PROJECT_ROOT
 
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
 logger = logging.getLogger(__name__)
+
+
+def _parse_cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "*").strip()
+    if not raw or raw == "*":
+        return ["*"]
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    logger.info("Satellite Land-Use Classifier API starting up...")
+    service = ModelService.get_instance()
+    logger.info(
+        f"Target compute device: {service.device} | "
+        f"resnet18={service.is_model_available('resnet18')} | "
+        f"custom_cnn={service.is_model_available('custom_cnn')}"
+    )
+    yield
+    logger.info("Satellite Land-Use Classifier API shutting down.")
 
 
 def create_app() -> FastAPI:
@@ -20,18 +46,21 @@ def create_app() -> FastAPI:
         title="Satellite Land-Use Classifier API",
         description=(
             "Deep learning API for EuroSAT RGB land-use / land-cover classification. "
-            "Supports Custom CNN baseline and fine-tuned ResNet-18 transfer learning."
+            "Supports Custom CNN baseline, fine-tuned ResNet-18 transfer learning, "
+            "Grad-CAM visual explainability, and calibrated OOD detection."
         ),
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs",
         redoc_url="/redoc",
+        lifespan=lifespan,
     )
 
+    cors_origins = _parse_cors_origins()
     # Enable CORS for frontend integration
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
+        allow_origins=cors_origins,
+        allow_credentials=(cors_origins != ["*"]),
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -49,12 +78,6 @@ def create_app() -> FastAPI:
     if frontend_dist.exists() and (frontend_dist / "index.html").exists():
         app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
         logger.info(f"Mounted frontend static files from: {frontend_dist}")
-
-    @app.on_event("startup")
-    async def startup_event():
-        logger.info("Satellite Land-Use Classifier API starting up...")
-        service = ModelService.get_instance()
-        logger.info(f"Target compute device: {service.device}")
 
     return app
 

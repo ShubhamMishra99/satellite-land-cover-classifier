@@ -44,7 +44,11 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+data/ood_raw/*
+data/ood_generated/*
 models/*.pt
+models/**/*.pt
+models/inference/
 models/*.pth
 models/*.onnx
 !models/.gitkeep
