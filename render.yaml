@@ -14,9 +14,13 @@ services:
         value: "*"
       - key: MAX_UPLOAD_SIZE_MB
         value: "10"
+      - key: MODELS_DIR
+        value: /app/models
       - key: AUTO_DOWNLOAD_MODELS
         value: "true"
       - key: HF_MODEL_REPO_ID
+        value: Shubhmishra99/satellite-land-use-models
+      - key: HF_TOKEN
         sync: false
       - key: RESNET18_CHECKPOINT_URL
         sync: false

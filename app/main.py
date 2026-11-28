@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.routes.health import router as health_router
 from app.routes.predict import router as predict_router
 from app.services.model_service import ModelService
+from scripts.download_models import ensure_models, get_configured_models_dir, should_auto_download
 from src.constants import PROJECT_ROOT
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -30,11 +31,17 @@ def _parse_cors_origins() -> list[str]:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info("Satellite Land-Use Classifier API starting up...")
+    if should_auto_download():
+        models_dir = get_configured_models_dir()
+        logger.info(f"Checking/downloading model checkpoints into {models_dir}...")
+        ensure_models(models_dir=models_dir, allow_missing=True)
+
     service = ModelService.get_instance()
+    loaded = service.preload_required_models()
     logger.info(
         f"Target compute device: {service.device} | "
-        f"resnet18={service.is_model_available('resnet18')} | "
-        f"custom_cnn={service.is_model_available('custom_cnn')}"
+        f"resnet18_loaded={loaded.get('resnet18', False)} | "
+        f"custom_cnn_loaded={loaded.get('custom_cnn', False)}"
     )
     yield
     logger.info("Satellite Land-Use Classifier API shutting down.")

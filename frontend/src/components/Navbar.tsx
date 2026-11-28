@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Globe, Satellite, Menu, X, Cpu, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
-  const [isBackendHealthy, setIsBackendHealthy] = useState<boolean | null>(null);
+  const [backendState, setBackendState] = useState<'healthy' | 'degraded' | 'offline'>('offline');
   const [deviceInfo, setDeviceInfo] = useState<string>('CPU');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -17,14 +17,14 @@ export const Navbar: React.FC = () => {
         if (res.ok) {
           const data = await res.json();
           if (isMounted) {
-            setIsBackendHealthy(data.status === 'healthy');
+            setBackendState(data.status === 'healthy' ? 'healthy' : 'degraded');
             if (data.device) setDeviceInfo(data.device.toUpperCase());
           }
         } else {
-          if (isMounted) setIsBackendHealthy(false);
+          if (isMounted) setBackendState('offline');
         }
       } catch {
-        if (isMounted) setIsBackendHealthy(false);
+        if (isMounted) setBackendState('offline');
       }
     };
 
@@ -133,19 +133,37 @@ export const Navbar: React.FC = () => {
               gap: '0.5rem',
               padding: '0.35rem 0.85rem',
               borderRadius: '9999px',
-              background: isBackendHealthy
-                ? 'rgba(16, 185, 129, 0.1)'
-                : 'rgba(244, 63, 94, 0.1)',
+              background:
+                backendState === 'healthy'
+                  ? 'rgba(16, 185, 129, 0.1)'
+                  : backendState === 'degraded'
+                    ? 'rgba(245, 158, 11, 0.12)'
+                    : 'rgba(244, 63, 94, 0.1)',
               border: `1px solid ${
-                isBackendHealthy ? 'rgba(16, 185, 129, 0.3)' : 'rgba(244, 63, 94, 0.3)'
+                backendState === 'healthy'
+                  ? 'rgba(16, 185, 129, 0.3)'
+                  : backendState === 'degraded'
+                    ? 'rgba(245, 158, 11, 0.35)'
+                    : 'rgba(244, 63, 94, 0.3)'
               }`,
               fontFamily: 'var(--font-mono)',
               fontSize: '0.75rem',
-              color: isBackendHealthy ? '#34D399' : '#FB7185',
+              color:
+                backendState === 'healthy'
+                  ? '#34D399'
+                  : backendState === 'degraded'
+                    ? '#FBBF24'
+                    : '#FB7185',
             }}
           >
-            <span className={`status-dot ${isBackendHealthy ? '' : 'offline'}`} />
-            <span>{isBackendHealthy ? `LOCAL MODEL READY (${deviceInfo})` : 'BACKEND OFFLINE'}</span>
+            <span className={`status-dot ${backendState === 'healthy' ? '' : 'offline'}`} />
+            <span>
+              {backendState === 'healthy'
+                ? `MODEL READY (${deviceInfo})`
+                : backendState === 'degraded'
+                  ? 'MODELS NOT LOADED'
+                  : 'BACKEND OFFLINE'}
+            </span>
           </div>
         </nav>
 
@@ -191,14 +209,30 @@ export const Navbar: React.FC = () => {
               gap: '0.5rem',
               padding: '0.5rem 1rem',
               borderRadius: '8px',
-              background: isBackendHealthy ? 'rgba(16, 185, 129, 0.1)' : 'rgba(244, 63, 94, 0.1)',
+              background:
+                backendState === 'healthy'
+                  ? 'rgba(16, 185, 129, 0.1)'
+                  : backendState === 'degraded'
+                    ? 'rgba(245, 158, 11, 0.12)'
+                    : 'rgba(244, 63, 94, 0.1)',
               fontFamily: 'var(--font-mono)',
               fontSize: '0.8rem',
-              color: isBackendHealthy ? '#34D399' : '#FB7185',
+              color:
+                backendState === 'healthy'
+                  ? '#34D399'
+                  : backendState === 'degraded'
+                    ? '#FBBF24'
+                    : '#FB7185',
             }}
           >
-            <span className={`status-dot ${isBackendHealthy ? '' : 'offline'}`} />
-            <span>{isBackendHealthy ? `LOCAL MODEL READY (${deviceInfo})` : 'BACKEND OFFLINE'}</span>
+            <span className={`status-dot ${backendState === 'healthy' ? '' : 'offline'}`} />
+            <span>
+              {backendState === 'healthy'
+                ? `MODEL READY (${deviceInfo})`
+                : backendState === 'degraded'
+                  ? 'MODELS NOT LOADED'
+                  : 'BACKEND OFFLINE'}
+            </span>
           </div>
         </div>
       )}

@@ -65,13 +65,14 @@ docker run -p 8000:8000 -v $(pwd)/models:/app/models satellite-land-use-classifi
 ## 4. Cloud Deployment Options
 
 ### Option A: Render (Blueprint `render.yaml`)
-1. Host model files in a public Hugging Face model repository (e.g., upload `models/inference/resnet18_best.pt`, `models/inference/custom_cnn_best.pt`, `models/suitability_prototypes.pt`, `models/ood_mahalanobis_*.pt` — **note**: if using slimmed inference weights, regenerate `models/checksums.json` or update the file URLs via `RESNET18_CHECKPOINT_URL` etc.).
+1. Upload your slim inference checkpoints (`models/inference/resnet18_best.pt` `42.73 MiB`, `models/inference/custom_cnn_best.pt` `0.37 MiB`) plus optional OOD files (`models/suitability_prototypes.pt`, `models/ood_mahalanobis_resnet18.pt`, `models/ood_mahalanobis_custom_cnn.pt`) to `https://huggingface.co/Shubhmishra99/satellite-land-use-models` keeping exact filenames.
 2. Push this repository to GitHub.
-3. In Render Dashboard -> **New +** -> **Blueprint**, connect the GitHub repository (`render.yaml` is auto-detected).
-4. Set secret/non-tracked environment variables in Render:
+3. In Render Dashboard -> **New +** -> **Blueprint**, connect the GitHub repository (`render.yaml` is auto-detected), or configure the Web Service **Environment** variables manually:
    - `AUTO_DOWNLOAD_MODELS=true`
-   - `HF_MODEL_REPO_ID=<your-hf-username>/<your-model-repo>` (or set the 5 `*_URL` env vars directly)
-5. Deploy. Verify `https://<your-service>.onrender.com/health` and `/`.
+   - `HF_MODEL_REPO_ID=Shubhmishra99/satellite-land-use-models`
+   - `MODELS_DIR=/app/models`
+   - `HF_TOKEN=<your_token>` *(only needed if the Hugging Face repository is private)*
+4. Redeploy / Clear Build Cache & Deploy. Verify `https://<your-service>.onrender.com/health` returns `"status": "healthy"` with both models `true`.
 *Note on Render Free vs Starter*: ResNet-18 + PyTorch CPU + ImageNet suitability backbone requires ~600–850 MB RAM at peak; Render's **Starter** (512 MB) may OOM under concurrent load, so **Standard (2 GB RAM)** or **Hugging Face Spaces (16 GB RAM Free)** is recommended.
 
 ### Option B: Hugging Face Spaces (Docker SDK — 16 GB RAM Free Tier)

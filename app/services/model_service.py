@@ -127,6 +127,33 @@ class ModelService:
         ckpt_path = self._checkpoints.get(norm_name)
         return ckpt_path is not None and ckpt_path.exists()
 
+    def is_model_loaded(self, model_name: str) -> bool:
+        """Return True if the model is already loaded in memory."""
+        norm_name = "resnet18" if "resnet" in model_name.lower() else "custom_cnn"
+        return norm_name in self._models
+
+    def ensure_model_loaded(self, model_name: str) -> bool:
+        """Ensure the requested model is loaded in memory; return False if missing or invalid."""
+        norm_name = "resnet18" if "resnet" in model_name.lower() else "custom_cnn"
+        if norm_name in self._models:
+            return True
+        if not self.is_model_available(norm_name):
+            return False
+        try:
+            self.get_model(norm_name)
+            return True
+        except Exception as exc:
+            logger.error(f"Failed to load model '{norm_name}': {exc}")
+            return False
+
+    def preload_required_models(self) -> Dict[str, bool]:
+        """Preload both required models and optional OOD detectors into memory at startup."""
+        status: Dict[str, bool] = {}
+        for name in ("resnet18", "custom_cnn"):
+            status[name] = self.ensure_model_loaded(name)
+            self._get_mahalanobis_detector(name)
+        return status
+
     def get_model(self, model_name: str = "resnet18") -> nn.Module:
         norm_name = "resnet18" if "resnet" in model_name.lower() else "custom_cnn"
 

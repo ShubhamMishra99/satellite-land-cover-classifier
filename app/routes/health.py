@@ -15,12 +15,12 @@ router = APIRouter(tags=["System & Metadata"])
 
 @router.get("/health", response_model=HealthResponse)
 def get_health() -> HealthResponse:
-    """Check backend operational health and model checkpoint availability."""
+    """Check backend operational health and ensure both required models are loaded."""
     service = ModelService.get_instance()
-    resnet_ok = service.is_model_available("resnet18")
-    cnn_ok = service.is_model_available("custom_cnn")
+    resnet_ok = service.ensure_model_loaded("resnet18")
+    cnn_ok = service.ensure_model_loaded("custom_cnn")
 
-    status = "healthy" if (resnet_ok or cnn_ok) else "degraded"
+    status = "healthy" if (resnet_ok and cnn_ok) else "degraded"
 
     return HealthResponse(
         status=status,
