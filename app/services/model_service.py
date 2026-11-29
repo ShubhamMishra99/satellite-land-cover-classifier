@@ -245,7 +245,7 @@ class ModelService:
             for rank, (p, idx) in enumerate(zip(top_k_probs.tolist(), top_k_indices.tolist()), start=1)
         ]
         all_probabilities = {
-            EUROSAT_CLASSES[i]: round(float(probs[i].item()), 4) for i in range(len(EUROSAT_CLASSES))
+            EUROSAT_CLASSES[i]: round(float(probs[i].item()), 6) for i in range(len(EUROSAT_CLASSES))
         }
 
         # Stage 2: Calibrated OOD scoring (Mahalanobis + Suitability Pre-Filter)
@@ -394,6 +394,9 @@ class ModelService:
             "heatmap_base64": encoded["heatmap_base64"],
             "overlay_base64": encoded["overlay_base64"],
             "heatmap_stats": gradcam_res.heatmap_stats,
+            "region_attribution": gradcam_res.region_attribution,
+            "all_probabilities": gradcam_res.all_probabilities,
+            "top1_top2_margin": gradcam_res.top1_top2_margin,
             "explanation_time_ms": gradcam_res.explanation_time_ms,
             "class_color": CLASS_COLORS.get(gradcam_res.target_class, "#38BDF8"),
             "disclaimer": GRADCAM_DISCLAIMER,

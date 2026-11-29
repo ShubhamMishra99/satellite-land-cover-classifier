@@ -21,7 +21,7 @@ from dataclasses import dataclass
 import io
 import logging
 import time
-from typing import Any, Dict, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import cv2
 import numpy as np
@@ -60,6 +60,9 @@ class GradCAMResult:
     heatmap_rgb: np.ndarray
     overlay_rgb: np.ndarray
     heatmap_stats: Dict[str, float]
+    region_attribution: List[Dict[str, Any]]
+    all_probabilities: Dict[str, float]
+    top1_top2_margin: float
     explanation_time_ms: float
 
     def to_base64_dict(self) -> Dict[str, str]:
@@ -132,6 +135,44 @@ def resolve_target_layer(
     raise ValueError(
         f"Unable to locate a convolutional target layer for Grad-CAM on model '{model_name or unwrapped.__class__.__name__}'."
     )
+
+
+def compute_quadrant_attribution(heatmap_norm: np.ndarray) -> List[Dict[str, Any]]:
+    """Compute positive Grad-CAM attribution across the 4 image quadrants.
+
+    Note: Grad-CAM applies ReLU to weighted feature maps before normalization,
+    so values represent positive attribution only (negative evidence is zeroed).
+    """
+    h, w = heatmap_norm.shape[:2]
+    mid_h = max(1, h // 2)
+    mid_w = max(1, w // 2)
+
+    quadrants = [
+        ("top_left", "Top Left", heatmap_norm[:mid_h, :mid_w]),
+        ("top_right", "Top Right", heatmap_norm[:mid_h, mid_w:]),
+        ("bottom_left", "Bottom Left", heatmap_norm[mid_h:, :mid_w]),
+        ("bottom_right", "Bottom Right", heatmap_norm[mid_h:, mid_w:]),
+    ]
+
+    means = [float(np.mean(q_arr)) if q_arr.size > 0 else 0.0 for _, _, q_arr in quadrants]
+    total_mean = sum(means)
+
+    items: List[Dict[str, Any]] = []
+    for (key, label, _), mean_val in zip(quadrants, means):
+        rel_pct = (mean_val / total_mean * 100.0) if total_mean > 1e-8 else 0.0
+        items.append({
+            "region": key,
+            "label": label,
+            "mean_activation": round(mean_val, 4),
+            "relative_percentage": round(rel_pct, 2),
+        })
+
+    # Rank descending by mean_activation (1 = strongest)
+    sorted_indices = sorted(range(len(items)), key=lambda i: items[i]["mean_activation"], reverse=True)
+    for rank, idx in enumerate(sorted_indices, start=1):
+        items[idx]["rank"] = rank
+
+    return items
 
 
 def apply_colormap_and_overlay(
@@ -250,6 +291,13 @@ class GradCAMExplainer:
                 probs = torch.softmax(logits, dim=1)[0]
                 pred_idx = int(torch.argmax(probs).item())
                 confidence = float(probs[pred_idx].item())
+                top2_vals, _ = torch.topk(probs, k=min(2, len(self.classes)))
+                top1_top2_margin = (
+                    float((top2_vals[0] - top2_vals[1]).item()) if len(top2_vals) >= 2 else confidence
+                )
+                all_probabilities = {
+                    self.classes[i]: float(probs[i].item()) for i in range(len(self.classes))
+                }
 
                 # Resolve target class index
                 if target_class is None:
@@ -334,6 +382,8 @@ class GradCAMExplainer:
             "feature_map_width": int(cam.shape[1]),
         }
 
+        region_attribution = compute_quadrant_attribution(heatmap_resized)
+
         return GradCAMResult(
             predicted_class=self.classes[pred_idx],
             predicted_index=pred_idx,
@@ -350,6 +400,9 @@ class GradCAMExplainer:
             heatmap_rgb=heatmap_rgb,
             overlay_rgb=overlay_rgb,
             heatmap_stats=stats,
+            region_attribution=region_attribution,
+            all_probabilities=all_probabilities,
+            top1_top2_margin=round(top1_top2_margin, 6),
             explanation_time_ms=round(elapsed_ms, 2),
         )
 

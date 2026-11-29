@@ -71,6 +71,25 @@ const SAMPLE_EXPLAIN_RESPONSE = {
   explanation_time_ms: 18.4,
   class_color: '#2E7D32',
   disclaimer: 'Grad-CAM is not proof of model correctness.',
+  region_attribution: [
+    { region: 'top_left', label: 'Top Left', mean_activation: 0.72, relative_percentage: 38.5, rank: 1 },
+    { region: 'bottom_right', label: 'Bottom Right', mean_activation: 0.51, relative_percentage: 27.27, rank: 2 },
+    { region: 'top_right', label: 'Top Right', mean_activation: 0.39, relative_percentage: 20.86, rank: 3 },
+    { region: 'bottom_left', label: 'Bottom Left', mean_activation: 0.25, relative_percentage: 13.37, rank: 4 },
+  ],
+  all_probabilities: {
+    Forest: 0.992145,
+    HerbaceousVegetation: 0.00412,
+    Pasture: 0.00201,
+    PermanentCrop: 0.00081,
+    River: 0.00032,
+    AnnualCrop: 0.00025,
+    SeaLake: 0.00018,
+    Highway: 0.00009,
+    Residential: 0.00005,
+    Industrial: 0.000025,
+  },
+  top1_top2_margin: 0.988025,
 };
 
 describe('ClassifierWorkspace & GradCAMPanel', () => {
@@ -136,6 +155,103 @@ describe('ClassifierWorkspace & GradCAMPanel', () => {
     expect(
       screen.getByText(/Highlighted regions indicate image areas that contributed to the model's prediction\./i)
     ).toBeInTheDocument();
+
+    // Explainable AI Dashboard sections
+    expect(screen.getByText('Why Did the Model Make This Prediction?')).toBeInTheDocument();
+    expect(screen.getByText('Region-Wise Activation Analysis')).toBeInTheDocument();
+    expect(screen.getByText('Top-5 Softmax Distribution')).toBeInTheDocument();
+    expect(screen.getByText('ResNet-18 vs Custom CNN Comparison')).toBeInTheDocument();
+    expect(screen.getByText(/Land-Use Category Guide/i)).toBeInTheDocument();
+    expect(screen.getByText('Model Reliability & Limitations')).toBeInTheDocument();
+    expect(screen.getAllByText(/2×2/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/16×16/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('compares both models while reusing already-fetched prediction and Grad-CAM responses', async () => {
+    const customPredictResponse = {
+      ...SAMPLE_PREDICTION_ACCEPTED,
+      predicted_class: 'HerbaceousVegetation',
+      predicted_index: 2,
+      confidence: 0.684,
+      confidence_percentage: '68.40%',
+      model_name: 'custom_cnn',
+      model_display_name: 'Custom CNN Baseline',
+      inference_time_ms: 2.1,
+    };
+
+    const customExplainResponse = {
+      ...SAMPLE_EXPLAIN_RESPONSE,
+      predicted_class: 'HerbaceousVegetation',
+      predicted_index: 2,
+      confidence: 0.684,
+      confidence_percentage: '68.40%',
+      target_class: 'HerbaceousVegetation',
+      target_index: 2,
+      target_layer: 'features[-1].block[2]',
+      model_name: 'custom_cnn',
+      model_display_name: 'Custom CNN Baseline',
+      heatmap_stats: {
+        ...SAMPLE_EXPLAIN_RESPONSE.heatmap_stats,
+        feature_map_height: 16,
+        feature_map_width: 16,
+      },
+    };
+
+    const requestedModels: Array<{ endpoint: string; model: string }> = [];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/samples')) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      const formData = init?.body as FormData | undefined;
+      const model = String(formData?.get('model') || 'resnet18');
+
+      if (url.includes('/predict')) {
+        requestedModels.push({ endpoint: 'predict', model });
+        return new Response(
+          JSON.stringify(model === 'custom_cnn' ? customPredictResponse : SAMPLE_PREDICTION_ACCEPTED),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/explain')) {
+        requestedModels.push({ endpoint: 'explain', model });
+        return new Response(
+          JSON.stringify(model === 'custom_cnn' ? customExplainResponse : SAMPLE_EXPLAIN_RESPONSE),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(<ClassifierWorkspace />);
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], 'forest_tile.jpg', { type: 'image/jpeg' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    // 1. Predict with resnet18
+    fireEvent.click(screen.getByRole('button', { name: /Analyze Image/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Satellite image successfully classified\./i)).toBeInTheDocument();
+    });
+
+    // 2. Explain with resnet18
+    fireEvent.click(screen.getByRole('button', { name: /Explain Prediction/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Why Did the Model Make This Prediction?')).toBeInTheDocument();
+    });
+
+    // 3. Compare Both Models — should only fetch custom_cnn (reusing cached resnet18)
+    fireEvent.click(screen.getByRole('button', { name: /Compare Both Models/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/DISAGREEMENT: ResNet-18 \(Forest\) vs Custom CNN \(HerbaceousVegetation\)/i)).toBeInTheDocument();
+    });
+
+    expect(requestedModels.filter((r) => r.endpoint === 'predict' && r.model === 'resnet18')).toHaveLength(1);
+    expect(requestedModels.filter((r) => r.endpoint === 'explain' && r.model === 'resnet18')).toHaveLength(1);
+    expect(requestedModels.filter((r) => r.endpoint === 'predict' && r.model === 'custom_cnn')).toHaveLength(1);
+    expect(requestedModels.filter((r) => r.endpoint === 'explain' && r.model === 'custom_cnn')).toHaveLength(1);
   });
 
   it('displays potentially_unsupported OOD state and score properly', async () => {

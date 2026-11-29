@@ -73,6 +73,18 @@ class ExplainResponse(BaseModel):
     heatmap_base64: str = Field(..., description="PNG base64 data URI of colorized Grad-CAM heatmap")
     overlay_base64: str = Field(..., description="PNG base64 data URI of heatmap overlaid on original image")
     heatmap_stats: Dict[str, Any] = Field(..., description="Heatmap activation summary statistics")
+    region_attribution: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="Quadrant-wise positive Grad-CAM attribution (Top Left, Top Right, Bottom Left, Bottom Right)",
+    )
+    all_probabilities: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Unrounded Softmax probabilities across all 10 EuroSAT classes",
+    )
+    top1_top2_margin: float = Field(
+        0.0,
+        description="Exact Softmax probability difference between top-1 and top-2 predicted classes",
+    )
     explanation_time_ms: float = Field(..., description="Grad-CAM generation time in milliseconds")
     class_color: str = Field(..., description="Hex color assigned to target class")
     disclaimer: str = Field(..., description="Grad-CAM interpretation and limitations notice")

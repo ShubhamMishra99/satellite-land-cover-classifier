@@ -246,6 +246,22 @@ def test_explain_endpoint_both_models(client: TestClient, valid_image_bytes: byt
     assert res["heatmap_base64"].startswith("data:image/png;base64,")
     assert res["overlay_base64"].startswith("data:image/png;base64,")
     assert res["heatmap_stats"]["raw_max"] > 0.0
+    assert len(res["region_attribution"]) == 4
+    assert {r["region"] for r in res["region_attribution"]} == {
+        "top_left",
+        "top_right",
+        "bottom_left",
+        "bottom_right",
+    }
+    assert {r["label"] for r in res["region_attribution"]} == {
+        "Top Left",
+        "Top Right",
+        "Bottom Left",
+        "Bottom Right",
+    }
+    assert len(res["all_probabilities"]) == len(EUROSAT_CLASSES)
+    assert sum(res["all_probabilities"].values()) == pytest.approx(1.0, abs=1e-3)
+    assert res["top1_top2_margin"] >= 0.0
     assert "not proof" in res["disclaimer"].lower()
 
 

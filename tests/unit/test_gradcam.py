@@ -77,6 +77,28 @@ def test_gradcam_synthetic_models_valid_output_and_prediction_invariance(model_n
     assert np.isfinite(result.heatmap_normalized).all()
     assert not np.allclose(result.overlay_rgb, result.original_rgb)
 
+    # Validate quadrant attribution, unrounded probabilities, and top1-top2 margin
+    assert len(result.region_attribution) == 4
+    assert {r["region"] for r in result.region_attribution} == {
+        "top_left",
+        "top_right",
+        "bottom_left",
+        "bottom_right",
+    }
+    assert {r["label"] for r in result.region_attribution} == {
+        "Top Left",
+        "Top Right",
+        "Bottom Left",
+        "Bottom Right",
+    }
+    assert {r["rank"] for r in result.region_attribution} == {1, 2, 3, 4}
+    total_rel = sum(r["relative_percentage"] for r in result.region_attribution)
+    assert total_rel == pytest.approx(100.0, abs=0.2) or total_rel == 0.0
+    assert len(result.all_probabilities) == len(EUROSAT_CLASSES)
+    assert sum(result.all_probabilities.values()) == pytest.approx(1.0, abs=1e-4)
+    sorted_probs = sorted(result.all_probabilities.values(), reverse=True)
+    assert result.top1_top2_margin == pytest.approx(sorted_probs[0] - sorted_probs[1], abs=1e-6)
+
     # Prediction after Grad-CAM must be identical and weights unchanged
     pred_after = predict_single_tensor(tensor, model=model, device=torch.device("cpu"))
     assert pred_before["predicted_class"] == pred_after["predicted_class"]

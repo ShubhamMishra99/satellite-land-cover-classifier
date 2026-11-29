@@ -15,14 +15,14 @@ import {
 } from 'lucide-react';
 import { GradCAMPanel } from './GradCAMPanel';
 
-interface Top3Item {
+export interface Top3Item {
   rank: number;
   class: string;
   probability: number;
   percentage: string;
 }
 
-interface PredictionData {
+export interface PredictionData {
   status?: 'accepted' | 'uncertain' | 'potentially_unsupported' | string;
   is_confident?: boolean;
   is_supported?: boolean;
@@ -66,6 +66,9 @@ export const ClassifierWorkspace: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [prediction, setPrediction] = useState<PredictionData | null>(null);
+  const [predictionsCache, setPredictionsCache] = useState<
+    Partial<Record<'resnet18' | 'custom_cnn', PredictionData>>
+  >({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [showAllClasses, setShowAllClasses] = useState<boolean>(false);
@@ -92,6 +95,7 @@ export const ClassifierWorkspace: React.FC = () => {
   const handleFileChange = (file: File) => {
     setErrorMsg(null);
     setPrediction(null);
+    setPredictionsCache({});
 
     // Validate file size (max 10 MB)
     const maxBytes = 10 * 1024 * 1024;
@@ -169,6 +173,7 @@ export const ClassifierWorkspace: React.FC = () => {
     setImagePreviewUrl(null);
     setImageDimensions(null);
     setPrediction(null);
+    setPredictionsCache({});
     setErrorMsg(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -205,6 +210,7 @@ export const ClassifierWorkspace: React.FC = () => {
 
       const result: PredictionData = await response.json();
       setPrediction(result);
+      setPredictionsCache((prev) => ({ ...prev, [selectedModel]: result }));
     } catch (err: any) {
       setErrorMsg(
         err.message || 'Unable to connect to model backend. Make sure the FastAPI server is running on port 8000.'
@@ -264,7 +270,7 @@ export const ClassifierWorkspace: React.FC = () => {
           <button
             onClick={() => {
               setSelectedModel('resnet18');
-              setPrediction(null);
+              setPrediction(predictionsCache.resnet18 ?? null);
             }}
             role="tab"
             aria-selected={selectedModel === 'resnet18'}
@@ -294,7 +300,7 @@ export const ClassifierWorkspace: React.FC = () => {
           <button
             onClick={() => {
               setSelectedModel('custom_cnn');
-              setPrediction(null);
+              setPrediction(predictionsCache.custom_cnn ?? null);
             }}
             role="tab"
             aria-selected={selectedModel === 'custom_cnn'}
@@ -1274,10 +1280,13 @@ export const ClassifierWorkspace: React.FC = () => {
           selectedModel={selectedModel}
           onModelChange={(m) => {
             setSelectedModel(m);
-            setPrediction(null);
+            setPrediction(predictionsCache[m] ?? null);
           }}
-          predictedClass={prediction?.predicted_class}
-          isSupported={prediction?.is_supported}
+          activePrediction={prediction}
+          predictionsCache={predictionsCache}
+          onPredictionFetched={(m, pred) =>
+            setPredictionsCache((prev) => ({ ...prev, [m]: pred }))
+          }
         />
       </div>
 
