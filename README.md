@@ -1,5 +1,7 @@
 # Satellite Land-Use Classifier (Earth Observer)
 
+Deployed Link-- https://satellite-land-cover-classifier-0sed.onrender.com
+
 An end-to-end, containerized deep learning web application for Sentinel-2 satellite land-use / land-cover (LULC) classification on **EuroSAT RGB**, featuring **Custom CNN** vs **ResNet-18 Transfer Learning**, **Grad-CAM visual explainability**, **calibrated Out-of-Distribution (OOD) detection**, a **FastAPI** backend, and a **React + TypeScript + Three.js** frontend.
 
 ---
